@@ -1,5 +1,16 @@
-YouTube aur Udemy dono platforms ke liye complete, step-by-step checklist aur guidelines neeche di gayi hain:
+## Part 2
+Bilkul, pehle video download aur merge/split karne ka kaam nipta lijiye! 
 
+Aapke reference ke liye quick steps:
+
+1. **Download:** Apne right-side **Studio panel** se dono primary videos download kar lijiye:
+   * **Video 1:** *"Algo Trading Architecture & Operations (Hindi)"* (Intro/Architecture)
+   * **Video 2:** *"Algo Engines Execution & Trade Lifecycles"* (Core Strategy & Trades)
+2. **Video Tool:** Windows Clipchamp, Mac QuickTime, ya CapCut jaise kisi bhi basic free tool mein import karein:
+   * **YouTube:** Dono ko aage-peeche rakh kar **merge** karke single Masterclass file nikaal lijiye.
+   * **Udemy:** Video 2 ko un **4–5 core strategy clips** mein split karke alag se save kar lijiye.
+
+Aap aaram se video editing aur export complete kijiye. Jab aap ready ho jayein aur YouTube description, tags, ya Udemy ke quiz/handouts upload karne hon, tab batayiye—hum agle step par aage badhenge!
 ---
 
 ### **Part 1: YouTube Upload Checklist (Step-by-Step)**
