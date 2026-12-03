@@ -1,9 +1,3 @@
-**Haan, bilkul! Aapka naya video ("Algo Trading Udemy Masterclass") Studio panel mein 100% ready hai aur YouTube par upload karne ke liye bilkul tayar hai.**
-
-Is video mein single consistent narrator voice, clean white-board visuals aur proper modular chapter flow hai, jisse yeh YouTube par standalone full masterclass ke roop mein perfect perform karega.
-
----
-
 ### **YouTube Upload Step-by-Step Guide**
 
 #### **Step 1: Video Download Karein**
