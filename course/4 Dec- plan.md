@@ -1,5 +1,63 @@
-`git status -s` and `config.py` are completely clean (`MODE = "OPENALGO"`, `EQUITY_PAPER_MODE = TRUE` — Paper / Analyze Mode enforced), and all 8 modified/created files are staged and verified (`42/42` unit tests + `SIMULATION` smoke run passed).
+## Plan
+Current status across **Phase 1** (live right now) and **Phase 2** (queued next):
 
+---
+
+### 1. Where Things Stand Right Now (`10:45 AM` IST, Dec 4, 2026)
+
+* **Phase 1 (`Cash Equity Liquidity Sweep V2.1` + `engines/common/`) — LIVE IN PAPER/ANALYZE MODE:**
+* Running right now on branch `feat/equity-liquidity-sweep` (`algo_sess0:2`).
+* **Validation progress:** Unit tests (`42/42`) and `MODE=SIMULATION` passed yesterday; today is **Day 1 of the 3–5 day Paper Mode forward-test batch** before merging `feat/equity-liquidity-sweep` $\rightarrow$ `dev`.
+* **One minor Phase 1 telemetry polish queued for EOD (`15:20` IST):** Deduplicating repeated `MSS_INVALIDATED` JSONL lines per level/direction transition (and recording `state: "HUNTING_SETUP"` accurately when no sweep was armed) so `logs/equity_sweep_telemetry.jsonl` stays crisp.
+
+
+* **Phase 2 (`options_momentum` + `liquidity_vwap` + `status.sh` Alignment) — NOT STARTED YET (Pending Phase 1 Batch Gate):**
+* Intentionally held back so `options_momentum` and `liquidity_vwap` remain on their proven `c480201` baseline while Equity V2.1 proves itself over 3–5 sessions.
+
+
+
+---
+
+### 2. Complete Phase 2 Implementation Plan (Exact Scope & File List)
+
+Once `feat/equity-liquidity-sweep` completes **3–5 clean Paper Mode sessions** and merges into `dev`, we cut `feat/phase2-engine-alignment` from `dev` and execute these four workstreams:
+
+#### A. `engines/liquidity_vwap/` (`models.py`, `liquidity_tracker.py`, `engine.py`, `live_runner.py`)
+
+1. **Canonical 7-State & Unified JSONL Schema:** Map internal states onto `engines/common/lifecycle.py` (`EnginePhase` + `EngineSubstate`) and write standardized `Asia/Kolkata` JSONL rows (`ts`, `mode`, `engine`, `state`, `substate`, `event`, `symbol`, `direction`, `daily_pnl`, `reject_reason`, `mfe_r`, `mae_r`, `pnl_net`).
+2. **Real Net-P&L Accounting:** Deduct `ESTIMATED_CHARGES_PER_TRADE` (`₹55.00`/round-trip, matching `options_momentum`) when computing `pnl_net` and `daily_pnl` instead of logging gross P&L as net.
+3. **Restart Trade-Counter Bug Fix:** Enforce `self.trade_counter < max_daily_trades` in `on_1m_bar` (currently checks `len(self.closed_positions)`, which resets on mid-day restarts).
+4. **Max-Sweep Guard & MSS Level Pruning:** Enforce `max_sweep` during `_evaluate_1m_confirmation` and prune stale opposite-side `FSH`/`FSL` levels whenever spot prints a confirmed MSS break at the **`13:30` IST** handover.
+5. **Shared `FeedHealthMachine` Migration:** Replace standalone `FeedHealthWatchdog` with `engines/common/feed_health.py` (`60.0s` REST cooldown, cross-process `logs/rest_rate_limit_lock.json`, and `_verify_protective_exit`).
+
+#### B. `engines/options_momentum/` (`engine.py`, `screener.py`)
+
+1. **Canonical 7-State Telemetry & Explicit IST Clocks:** Emit unified `logs/v3_telemetry.jsonl` alongside `v3_paper_trades_log.csv` and replace naive `datetime.now()` calls with `ZoneInfo("Asia/Kolkata")`.
+2. **Time-Windowed Mid-Session MSS Reassessment (`10:00` & `11:30` IST):**
+* Currently, morning strike selection locks `CE` or `PE` for the entire session.
+* Add a **cool-down-gated directional reassessment check** at **`10:00` IST** (post-open stabilization) and **`11:30` IST** (midday inflection) *only when `in_trade == False*`: if spot breaks confirmed intraday `FSH`/`FSL` + crosses `Spot VWAP` + Sensex-30 breadth flips sign (reading `logs/market_regime_state.json`), execute **1** rate-limit-safe re-screen to unsubscribe stale strikes and subscribe opposite-side (`CE ↔ PE`) strikes inside `[₹4,000, ₹5,500]/lot`.
+
+
+3. **Unified `FeedHealthMachine` & Verified Exits:** Replace the simple counter (`10`) and unverified market exit with `engines/common/feed_health.py` + `_verify_protective_exit` (`orderbook` + `positionbook`) on all exits.
+
+#### C. `status.sh` & Unified Diagnostics
+
+1. **Single-Parser JSONL Summary:** Update `status.sh` to parse `logs/v3_telemetry.jsonl`, `logs/equity_sweep_telemetry.jsonl`, and `logs/liquidity_vwap_telemetry.jsonl` uniformly (with backward-compatible fallback for older `pnl` fields and legacy CSV logs).
+
+#### D. Phase 2 Regression & Simulation Suite
+
+1. Add `tests/test_phase2_alignment.py` covering `liq_vwap` net-charge deduction, restart `trade_counter` enforcement, `options_momentum` `10:00`/`11:30` IST `CE ↔ PE` MSS rotation (blocked when `in_trade == True` or `429`-locked), and `status.sh` unified JSONL parsing.
+
+---
+
+### 3. Immediate Timeline
+
+| Milestone | Target Window | Action |
+| --- | --- | --- |
+| **Day 1 Equity V2.1 Forward Test** | **Today (`10:45 – 15:15` IST)** | Monitor `INFY` (currently in `SETUP_ARMED` on `FSL_0954` at `₹1170.20`) and afternoon `liq_vwap` (`13:30–14:45` IST). |
+| **EOD Telemetry Polish** | **Today (`15:20` IST)** | Deduplicate `MSS_INVALIDATED` logging in `engines/equity_intraday/engine.py` on `feat/equity-liquidity-sweep`. |
+| **Phase 1 Batch Validation** | **Days 2–4 (Next 2–4 Sessions)** | Complete 3–5 clean Paper Mode sessions on `feat/equity-liquidity-sweep`, then merge into `dev`. |
+| **Phase 2 Kickoff** | **After Phase 1 Merge to `dev**` | Cut `feat/phase2-engine-alignment` and implement the 4 workstreams above. |
 ---
 
 ### 1. Commit Phase 1 Right Now (Before Tomorrow Morning)
