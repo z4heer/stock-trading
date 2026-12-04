@@ -1,32 +1,20 @@
-Good morning! That dry run confirms **Cash Equity Liquidity Sweep V2.1** is working exactly as designed right out of the gate:
+Here is the live mid-session diagnostic across all three engines at **11:41 AM IST**:
 
-### 1. Dry-Run Verification (`09:54` AM IST — Friday, Dec 4, 2026)
+### 1. Live Status & Execution Audit
 
-* **Regime-Agnostic Equity V2.1 Screener:** Even with Sensex-30 breadth flat (`+0.09%`, `13` Adv / `17` Dec — `SIDEWAYS`), the new screener ignored the old `±0.30%` block and cleanly selected your Top 4 liquid stocks (`LTP <= ₹5,000`, tight spreads `0.009%–0.035%`, gap `<= 1.26%`):
-* **`['HINDUNILVR', 'TECHM', 'BAJFINANCE', 'HCLTECH']`**
+| Engine (`tmux` Window) | Live State (`11:41` IST) | Key Diagnostic & Observation |
+| --- | --- | --- |
+| **`options`** (`algo_sess0:0`) | **1/3 Trades | Net P&L: `₹-415.75**` (`Daily Cap: -₹1,200`) | • `NIFTY08DEC2626050CE` triggered a valid pullback entry around `₹62.55` (inside your `₹61.54–₹84.62` band) with a tight `~8.4%` initial SL (`₹57.30`), then drifted down and exited cleanly at `₹57.00` (`STOP_LOSS (INITIAL_SL)`), capping risk at `-₹415.75` (`₹784.25` daily headroom remaining).<br>
 
+<br>• Continues scanning (`C:55.90 < ₹61.54` floor, so out-of-band entries are currently blocked). |
+| **`equity`** (`algo_sess0:2`) | **0/3 Trades | Net P&L: `₹0.00**` (`HUNTING_SETUP`) | • **All 3 active symbols cleanly trending with zero false fades:** `HCLTECH` & `TECHM` remain above `PDH`/`ORH`/`EQH_0945` (`MSS_INVALIDATED` on `SHORT`), while `INFY` broke below `EQL_1030` & `EQL_1100` (`2_consec_closes_below`), invalidating `LONG` dip-buying into a breakdown.<br>
 
-* **Deterministic Forward Test:** Passed (`2/2` targets hit, `₹5,785.00` simulated P&L, `0` full SLs).
-* **Options Strike Note (`SENSEX` 6 DTE):** Because `SENSEX` (`10-DEC-26`) is 6 DTE with elevated IV, the first 12 OTM strikes (`83600CE`–`84700CE`) are all above `₹275.00` (`₹6,193–₹15,011/lot`), so `options_momentum` safely fell back to `config.CANDIDATE_STRIKES` (where its runtime `[₹4,000, ₹5,500]/lot` guard will still block any out-of-band entry).
+<br>• *Note:* One minor post-market polish item confirmed—`MSS_INVALIDATED` re-emits every `3m` bar while price stays beyond a level (`11:30`, `11:33`, `11:36`, `11:39`). Easy 3-line deduplication in `levels.py` after `15:15` IST. |
+| **`liq_vwap`** (`algo_sess0:1`) | **0 Trades | Net P&L: `₹0.00**` (`SCANNING_LIQUIDITY`) | • Tracking `SENSEX` at `83,995.69` (`21` levels mapped), standing by cleanly for its `13:30–14:45` IST entry window. |
 
 ---
 
-### 2. Launch Live Paper Session Now (`09:55` IST)
+### 2. What to Watch Next (`11:41 AM – 1:30 PM IST`)
 
-You still have **20 minutes** before `equity` locks its `09:15–10:15` IST Opening Range (`ORH`/`ORL`)—so launching now lets `equity` capture the full `10:15:00` IST OR lock and enter its `10:15–13:15` IST hunt window cleanly.
-
-Run:
-
-```bash
-python3 morning_launch.py
-
-```
-
-Then verify all three tmux windows are live:
-
-```bash
-./status.sh
-
-```
-
-At **`10:16` IST**, run `tmux capture-pane -pt algo_sess0:equity -S -15` (or `tail -n 15 logs/equity_sweep_telemetry.jsonl`) to confirm `ORH`/`ORL` locked cleanly across `HINDUNILVR`, `TECHM`, `BAJFINANCE`, and `HCLTECH`—and share the output here whenever you're ready!
+* **Keep `algo_sess0` untouched** through the remainder of your `11:30–13:30` IST monitoring window—`options` has `₹784.25` headroom left (`1/3` trades used), `equity` is hunting pullback sweeps through `13:15` IST, and `liq_vwap` activates at `13:30` IST.
+* Run `tail -n 15 logs/equity_sweep_telemetry.jsonl` or `./status.sh` anytime you want another check before the `13:30` IST handover!
