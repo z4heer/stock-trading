@@ -1,0 +1,182 @@
+Ran search connectivity and reconnect logic · Exited with code 1
+Ran list project scripts, docs, and engine files · Exited with code 1
+Ran list project scripts, docs, and engine files
+Ran search connectivity and reconnect logic
+Analyzed broker_adapter.py:L1-185
+Analyzed broker_adapter.py:L430-530
+Analyzed feed_health.py:L1-250
+Analyzed feed_health.py:L251-568
+Analyzed live_runner.py:L1-310
+Analyzed live_runner.py:L311-630
+Ran search key functions in Options and Equity engines
+Analyzed engine.py:L290-395
+Analyzed engine.py:L650-1200
+Analyzed engine.py:L755-890
+Analyzed engine.py:L1200-1445
+Analyzed engine.py:L1660-1824
+Analyzed engine.py:L1445-1600
+Analyzed engine.py:L1200-1432
+Analyzed live_runner.py:L631-895
+Analyzed status.sh:L1-92
+Analyzed broker_adapter.py:L530-730
+Analyzed DAILY_LAUNCH_CHEATSHEET.md:L1-130
+Ran search docs for recovery procedures
+Analyzed engine.py:L520-645
+Analyzed engine.py:L945-1200
+Analyzed TECHNICAL_SPEC.md:L1-77
+Ran list function definitions in liq_vwap engine
+Analyzed engine.py:L1190-1240
+Analyzed engine.py:L1860-1980
+Analyzed engine.py:L2070-2185
+Analyzed DAILY_OPERATIONS_GUIDE_HINGLISH.md:L1-150
+Ran search Hinglish ops guide sections
+Analyzed broker_adapter.py:L1170-1350
+Analyzed broker_adapter.py:L1351-1467
+Analyzed DAILY_OPERATIONS_GUIDE_HINGLISH.md:L450-585
+Analyzed DAILY_OPERATIONS_GUIDE_HINGLISH.md:L660-774
+Analyzed engine.py:L875-910
+Analyzed engine.py:L587-678
+Analyzed engine.py:L1690-1855
+Analyzed morning_launch.py:L1-160
+Analyzed test_ws2_equity_feed_health.py:L1-120
+Analyzed test_ws5_liq_vwap_watchdog.py:L1-120
+Ran check lock_opening_range in levels.py
+Created test_internet_outage_recovery.py
+Ran full unittest suite execution · Exited with code 1
+Analyzed models.py:L100-185
+Analyzed engine.py:L645-705
+Analyzed engine.py:L580-645
+Analyzed models.py:L144-196
+Analyzed engine.py:L535-580
+Edited test_internet_outage_recovery.py
+Ran full unittest suite execution · Exited with code 1
+
+Running the updated `unittest` suite including the 2-minute, 5-minute, and 15-minute internet outage simulations.
+
+Analyzed engine.py:L1976-2072
+Analyzed engine.py:L40-75
+Edited test_internet_outage_recovery.py
+Ran full unittest suite execution
+Analyzed output.txt:L20-45
+
+I audited all three engines (`Options Momentum`, `Equity Intraday`, `LIQ_VWAP`) plus `BrokerAdapter` and `FeedHealthMachine` against a 2–15 minute home internet disconnect and reconnect scenario, without modifying engine production code. Only `LIQ_VWAP` safely contains ambiguous exit retries and pending exits across multi-minute outages; `Options Momentum` and `Equity Intraday` still contain critical disconnect/reconnection gaps.
+
+---
+
+### Executive Readiness Summary (Items 1–8)
+
+| Audit Question | `BrokerAdapter` / `common` | Options (`options_momentum`) | Equity Intraday (`equity_intraday`) | `LIQ_VWAP` (`liquidity_vwap`) |
+|---|---|---|---|---|
+| **1. Process survives API/WS drop?** | **PARTIAL** — REST methods return `None` ([broker_adapter.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L1400-L1455)), `while True` loops lack inner `except Exception:` | **PARTIAL** — Quotes caught, but `execute_validated_entry` re-raises unhandled exceptions ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L604-L607)) | **PARTIAL** — Passive poll caught, no inner loop `except Exception:` ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1728-L1805)) | **PARTIAL** — Loop survives spot/exit failures; startup `_resolve_pdh_pdl` aborts if offline ([live_runner.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/live_runner.py#L610-L856)) |
+| **2. New entries blocked when stale?** | **COVERED** — `for_order_entry=True` rejects `stale_cache` ([broker_adapter.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L649-L721)) | **PARTIAL** — Final trigger rejects `stale_cache`, but stale `< 10s` quotes still feed 3m bars ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L885-L892)) | **COVERED** — `FEED_NOT_LIVE` blocks gates & ticks ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L973-L974)) | **COVERED** — `FeedHealthWatchdog` skips bar updates + `_validate_live_quote` rejects stale/future/frozen ticks ([live_runner.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/live_runner.py#L649-L670)) |
+| **3. Open positions & SL/target during outage?** | **GAP** — No server-side bracket/SL-M orders placed at broker | **GAP** — Software-only SL; retries `SELL` every `2s` once `FEED_DEAD` without book check ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L913-L953)) | **GAP** — Software-only SL; calls `_close_active_position` every `1.5s` on `FEED_DEAD` without book check ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1398-L1401)) | **PARTIAL** — Software-only SL; pauses index SL, triggers `180s` spot / `FEED_DEAD` exit -> `EXIT_SUBMISSION_UNKNOWN` if API unreachable ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/engine.py#L1876-L1904)) |
+| **4. Automatic WS reconnect + backoff?** | **GAP** — `client.connect()` runs only once in `__init__` ([broker_adapter.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L114-L120)); zero WS reconnect/backoff loop | **GAP** — Inherits `BrokerAdapter` + `FeedHealthMachine` (`attempt_recovery` stops at `FEED_DEAD`, [feed_health.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/common/feed_health.py#L352-L353)) | **GAP** — Same `attempt_recovery` dead-lock at `FEED_DEAD`; live polling uses `allow_rest=False` so REST never probes on reconnect | **PARTIAL** — `FeedHealthWatchdog` continues `30s` resubscribe + `60s` REST probe even in `FEED_DEAD` ([live_runner.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/live_runner.py#L182-L216)), still lacks `client.connect()` |
+| **5. Post-reconnect backfill & reconciliation?** | **PARTIAL** — Cross-process `60s` 429 cooldown ([feed_health.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/common/feed_health.py#L78-L108)) | **GAP** — No state file, no post-outage 3m backfill, no startup/reconnect `get_positions`/`get_orderbook` check | **GAP** — Reconciles only at startup; no post-reconnect 3m backfill or open-position reconciliation on `FEED_RESUMED` | **PARTIAL** — Reconciles `EXIT_SUBMISSION_UNKNOWN`/`exit_verification_pending` on reconnect ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/engine.py#L1782-L1841)); does not backfill missed 1m bars or reconcile un-exited positions mid-session |
+| **6. Duplicate entry/exit protection during recovery?** | **COVERED (API helpers)** — `get_orderbook`/`get_positions` return `None` on outage | **GAP** — Blind `SELL` retry in `_execute_exit` ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L315-L340)); entry timeout returning `None` allows duplicate BUY | **GAP** — Blind exit retry in `_close_active_position` ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1211-L1227)); `pending_limit` cleared even if `cancel_order` + `get_orderbook` fail during outage ([L1331-L1367](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1331-L1367)) | **COVERED** — Checks `get_positions()` + open exit orders (`_find_open_order`, `_sync_exit_fills_from_orderbook`, `EXIT_SUBMISSION_UNKNOWN`) ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/engine.py#L655-L677)) |
+| **7. Remains safely halted if status unknown?** | **N/A** | **GAP** — No persistent state or startup reconciliation; `in_trade=False` on timeout can abandon open broker position | **GAP** — Startup `positions=None` proceeds to `HUNTING_SETUP` ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L820-L898)); `13:30` handover stays alive if `active_position` remains open | **COVERED** — Retains `has_unresolved_exposure`, `RECOVERY_REQUIRED`, `EXIT_SUBMISSION_UNKNOWN`, `ENTRY_RECONCILIATION_FAILED`, and refuses EOD exit until confirmed flat ([live_runner.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/live_runner.py#L615-L624)) |
+| **8. Documented operator recovery procedure?** | — | **PARTIAL** — Mid-day tmux/429 docs exist ([DAILY_LAUNCH_CHEATSHEET.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/DAILY_LAUNCH_CHEATSHEET.md), [DAILY_OPERATIONS_GUIDE_HINGLISH.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/DAILY_OPERATIONS_GUIDE_HINGLISH.md)), but **no dedicated internet-disconnect runbook** or live CLI broker-position query command | Same | Same |
+
+---
+
+### Key Audit Findings (Covered vs. Missing)
+
+1. **WebSocket Reconnect & `FEED_DEAD` Lockout (`BrokerAdapter` & `FeedHealthMachine`):**
+   - **Missing:** [BrokerAdapter.__init__](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L114-L120) calls `self.client.connect()` only once. If `connect()` fails at startup (`ws_connected = False`) or the local OpenAlgo socket disconnects permanently mid-day, [resubscribe_quote](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L451-L474) returns `False` and never re-calls `connect()` or replays `self.subscribed`.
+   - **Critical Bug in [FeedHealthMachine.attempt_recovery](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/common/feed_health.py#L352-L353):** Once `FEED_DEAD` is entered (after `35s` in Options or `60s` in Equity), `if rec["state"] in (FEED_LIVE, FEED_DEAD): return rec["state"]` exits immediately, stopping all resubscription attempts and REST recovery probes forever. Because `EquitySweepEngine` polls with `allow_rest=False`, it stays stuck in `FEED_DEAD` after a 2–15 minute internet reconnect unless an external WebSocket push spontaneously resumes without needing resubscription.
+   - **Covered:** History hydration in [live_runner.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/liquidity_vwap/live_runner.py#L402-L440) implements `3s -> 6s -> 12s` retry backoff and respects the cross-process 60s REST cooldown lock ([logs/rest_rate_limit_lock.json](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/common/feed_health.py#L16)).
+
+2. **Duplicate Exit / Entry Hazards in `Options` and `Equity`:**
+   - **Missing in Options:** [_execute_exit](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L315-L340) calls `broker.place_market_order(..., "SELL", qty)` immediately without querying `get_positions()` or `get_orderbook()`. If a `SELL` succeeds at the broker while the HTTP response times out or `_verify_protective_exit` returns `False`, lines 922–953 retry a full `SELL` on subsequent 2s iterations, risking an unintended short position. Similarly, [execute_validated_entry](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L603-L612) treats an ambiguous `None` response as failure without checking the orderbook.
+   - **Missing in Equity Intraday:**
+     - [_close_active_position](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1211-L1227) submits `place_market_order` without inspecting `get_positions()` or open exit orders first, and [on_live_tick](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1399-L1401) calls it every `1.5s` while `FEED_DEAD`.
+     - [check_pending_limit_order](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1330-L1367): when `ttl_expired` or `13:15` occurs during an outage, `cancel_order()` fails and `get_orderbook()` returns `None` (`final_filled = 0`), yet the `else:` branch clears `self.pending_limit = None`, **abandoning a resting LIMIT order still live at the broker**.
+     - [load_and_reconcile_state](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L798-L843): if `positions is None` on startup (`API_ERROR`) with no saved local state, it fails to halt new entries.
+   - **Covered in `LIQ_VWAP`:** Reconciles `get_positions()` and `get_orderbook()` before exit retries (`EXIT_SUBMISSION_UNKNOWN`, `RECOVERY_REQUIRED`, `_reconcile_exit_state`), never resubmits full quantity blindly, and locks EOD exit until confirmed flat.
+
+3. **Software-Only Stop Losses & Missing Post-Reconnect Backfill Across All 3 Engines:**
+   - **Missing:** All 3 engines manage SLs/targets locally in Python with **no server-side SL-M/bracket order at the broker**. During a 2–15 minute internet drop, no SL executes unless manually managed on OpenAlgo/Fyers.
+   - **Missing:** On `FEED RESUMED`, none of the 3 engines automatically re-hydrate missed `1m`/`3m` intraday bars (`_hydrate_today_1m_bars`, `fetch_intraday_history`, `sync_strike_indicators`), leaving a candle/VWAP/EMA hole for the outage duration.
+   - **Missing:** Main `while True:` loops in `run_v3_engine`, `run_equity_engine`, and `run_live` catch `KeyboardInterrupt` only; any unhandled transient SDK/request exception outside adapter helpers will exit the process.
+
+4. **Operator Recovery Documentation Gaps:**
+   - [DAILY_LAUNCH_CHEATSHEET.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/DAILY_LAUNCH_CHEATSHEET.md), [DAILY_OPERATIONS_GUIDE_HINGLISH.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/DAILY_OPERATIONS_GUIDE_HINGLISH.md), and [TECHNICAL_SPEC.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/TECHNICAL_SPEC.md) cover 429 cooldowns and `--no-restart` / `--liq-vwap-only`, **but lack** an explicit internet-disconnect checklist, state-file inspection (`logs/equity_sweep_state.json`, `logs/liquidity_vwap_state.json`), and CLI commands to inspect live OpenAlgo `positionbook()` / `orderbook()` before resuming.
+
+---
+
+### Minimal Recommended Fixes (No Redesign Required)
+
+1. **Add bounded WebSocket reconnection + backoff in `BrokerAdapter`** ([broker_adapter.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L114-L133), [L451-L474](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/broker_adapter.py#L451-L474)): Add `reconnect_ws(backoff_seq=(2.0, 5.0, 15.0, 30.0))` that safely closes/re-calls `self.client.connect()`, sets `self.ws_connected = True`, and replays `subscribe_quote` for all `(sym, ex)` in `self.subscribed`. Invoke it inside `resubscribe_quote` when disconnected or after prolonged tick absence (`>= 30s`).
+2. **Allow slow periodic recovery probes in `FeedHealthMachine.attempt_recovery`** ([feed_health.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/common/feed_health.py#L352-L384)): In `FEED_DEAD`, allow resubscription + REST probe on a slow backoff (e.g., `60s` cooldown honoring `is_rate_limited()`) instead of permanently returning `FEED_DEAD`.
+3. **Wrap all 3 `while True:` loops cleanly:** Catch `Exception` per loop iteration in `run_v3_engine`, `run_equity_engine`, and `run_live`, log traceback, sleep `5.0s`, and continue while `has_unresolved_exposure` / `active_position` / `in_trade` is active.
+4. **Fix Options & Equity duplicate-exit / pending-limit hazards:**
+   - Reject stale quotes from appending to `st_active["ticks"]` in [options_momentum/engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/options_momentum/engine.py#L885-L892) (`if fh_state == FEED_LIVE:` instead of `if q and q.get("ltp", 0) > 0:`).
+   - Add pre-exit `get_positions()` + open-exit `get_orderbook()` reconciliation inside Options `_execute_exit` and Equity `_close_active_position`, mirroring `LIQ_VWAP`'s `_reconcile_exit_state` / `EXIT_SUBMISSION_UNKNOWN` pattern.
+   - In Equity `check_pending_limit_order` ([engine.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/engines/equity_intraday/engine.py#L1331-L1367)), keep `self.pending_limit` intact when `cancel_order` returns `"error"` or `post_orders is None`, and halt entries in `load_and_reconcile_state` if `positions is None`.
+5. **Re-hydrate missed intraday candles & reconcile open positions on `FEED_RESUMED`:** On transition out of `FEED_STALE`/`FEED_DEAD` (when outage `>= 60s`), fetch intraday history once (cooldown-guarded) and run broker `get_positions()` + `get_orderbook()` reconciliation before re-enabling entries.
+
+---
+
+### Simulated Outage Tests Added & Results
+
+Created [tests/test_internet_outage_recovery.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/tests/test_internet_outage_recovery.py) covering 2-minute (`120s`), 5-minute (`300s`), and 15-minute (`900s`) outage timelines against `_OutageAwareRootBroker`:
+- `test_2min_outage_liq_vwap_with_open_position_and_pending_exit`: 120s outage with an open `65`-qty position and resting `SELL` order -> confirms zero duplicate sells while offline, keeps runner alive, reconciles resting/filled `SELL` upon reconnect cleanly.
+- `test_5min_outage_liq_vwap_open_position_lost_exit_response_and_recovery`: 300s outage with `180s` spot-outage emergency exit -> enters `EXIT_SUBMISSION_UNKNOWN` cleanly during outage, blocks duplicates until reconnect, then executes 1 clean exit.
+- `test_15min_outage_liq_vwap_boundary_expiry_and_eod_runner_lock`: (A) 900s outage across `11:20–11:35` IST verifies wall-clock morning sweep expiry & clean `FEED_LIVE` restoration; (B) 900s outage across `15:05–15:20` IST with lost `SELL` response keeps runner alive past `15:15` (`[EOD CRITICAL]`), reconciles broker fill on reconnect, and halts cleanly.
+- `test_equity_intraday_2m_5m_15m_outage_blocks_entries_and_retains_unresolved_exit`: 120s/300s/900s outage blocks `FEED_NOT_LIVE` entries, verifies `FeedHealthMachine.attempt_recovery` short-circuit at `FEED_DEAD` vs. passive WS tick restoration, and confirms `13:30` handover stays alive while `active_position` cannot be closed/verified.
+- `test_options_momentum_outage_blocks_entries_and_retains_trade_on_exit_verify_failure`: confirms `execute_validated_entry` blocks stale/missing quotes and `_execute_exit` returns `False` (keeping `in_trade=True`) during outage / open exit verification failure.
+- `test_broker_adapter_api_failure_returns_none_and_respects_resubscribe_rules`: confirms `BrokerAdapter.get_positions()` and `get_orderbook()` return `None` (never `[]`) when offline and `resubscribe_quote()` returns `False` when `ws_connected=False`.
+
+**Latest full test run (`./venv/bin/python -m unittest discover -s tests -v`):**
+- **`Ran 77 tests in 2.513s`** — **`OK`** (`0` failures, `0` skipped). *(Scope note: all 6 outage tests use in-memory mocked broker/feed responses rather than live OpenAlgo/Fyers sockets.)*
+
+---
+
+### Documented Operator Recovery Commands (When Home Internet Reconnects)
+
+Run inside WSL (`cd ~/trading-projects/option-trailing-algo && source venv/bin/activate`):
+
+1. **Verify internet, OpenAlgo gateway, and engine tmux sessions:**
+   ```bash
+   ping -c 2 -W 2 1.1.1.1
+   ./status.sh
+   tmux list-windows -t algo_sess0
+   tmux list-sessions
+   ```
+   - If `OpenAlgo: DOWN`, attach/check `tmux attach -t openalgo` (or restart `openalgo` first, confirm Fyers session & Analyze/Live mode on `http://127.0.0.1:5000`, detach with `Ctrl+B` then `D`).
+
+2. **Check active rate-limit locks, engine state files, and recent errors (do NOT restart engines yet):**
+   ```bash
+   cat logs/rest_rate_limit_lock.json 2>/dev/null || true
+   cat logs/liquidity_vwap_state.json 2>/dev/null || true
+   cat logs/equity_sweep_state.json 2>/dev/null || true
+   tmux capture-pane -pt algo_sess0:options -S -80
+   tmux capture-pane -pt algo_sess0:equity -S -80
+   tmux capture-pane -pt algo_sess0:liq_vwap -S -80
+   tail -n 25 logs/liquidity_vwap_telemetry.jsonl logs/equity_sweep_telemetry.jsonl
+   ```
+
+3. **Query authoritative live broker positions & orderbook via `BrokerAdapter` (never guess flat):**
+   ```bash
+   ./venv/bin/python - <<'PY'
+   import json
+   from broker_adapter import BrokerAdapter
+   b = BrokerAdapter()
+   print("POSITIONS:", json.dumps(b.get_positions(), indent=2))
+   print("ORDERBOOK:", json.dumps(b.get_orderbook(), indent=2))
+   PY
+   ```
+   - Inspect **Fyers/OpenAlgo UI (`http://127.0.0.1:5000`)** alongside the output above: cancel duplicate open orders if any exist, verify net quantities, and manually flatten any unmanaged orphan position (`Options` or `Equity`) if its engine exited or stalled in `FEED_DEAD`.
+
+4. **Safely resume only missing windows (wait `60s` first if `rest_rate_limit_lock.json` is active):**
+   ```bash
+   # Restart ONLY liq_vwap if missing (never kills running options/equity):
+   python3 morning_launch.py --liq-vwap-only
+
+   # OR recreate only missing windows in algo_sess0 without touching live ones:
+   python3 morning_launch.py --no-restart
+
+   # Confirm clean state & zero duplicate processes after resuming:
+   ps aux | grep -E "options_momentum|equity_intraday|liquidity_vwap"
+   ./status.sh
+   ```
+   *(Never run bare `python3 morning_launch.py` mid-day if any window is still running, as it kills `algo_sess0`.)*
