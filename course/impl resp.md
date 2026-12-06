@@ -1,3 +1,73 @@
+## Code review
+**Haan, bilkul!** Ek independent AI chat agent (jaise Claude 3.5 Sonnet ya ChatGPT-4o) se code review karwana **ek best practice hai**, khaaskar algorithmic trading me jahan race conditions, stale feeds ya unhandled exceptions live capital ko risk me daal sakte hain.
+
+Ek fresh AI reviewer ko pehle se context nahi hota, isliye wo bina kisi bias ke edge cases (order desync, time boundary issues, rate limits, zero-division, etc.) pakad sakta hai.
+
+---
+
+### Step 1: Terminal se Clean Diff Generate Karein
+
+Reviewer ko poori repository bhejne ke bajaye sirf Phase 2 ke actual code changes (diff) bhejna sabse effective hota hai:
+
+```bash
+cd ~/trading-projects/option-trailing-algo
+
+# Option A: Agar commit nahi kiya hai abhi tak (uncommitted changes ka diff)
+git diff > phase2_changes.patch
+
+# Option B: Agar commit kar chuke hain (dev branch se comparison diff)
+git diff dev...feat/phase2-engine-alignment > phase2_changes.patch
+
+# Is file ka content dekhne ya copy karne ke liye:
+cat phase2_changes.patch
+```
+
+---
+
+### Step 2: Independent AI Chat Agent ke liye Ready-to-Use Prompt
+
+Aap niche diya gaya prompt copy karke ChatGPT / Claude ko de sakte hain, aur uske sath `phase2_changes.patch` ka text ya target files (`live_runner.py`, `engine.py`, `liquidity_tracker.py`) paste kar dein:
+
+```markdown
+Role: Senior Algorithmic Trading Systems & Python Auditor.
+
+Context:
+This is an automated intraday options trading system ("SwingPilot") built in Python for Indian markets (NSE/BSE, NIFTY/SENSEX, F&O).
+We just implemented Master Phase 2 safety and alignment fixes on the Liquidity Sweep + VWAP engine (`engines/liquidity_vwap/`).
+
+Attached is the code diff / source files. Please conduct a strict, adversarial code review focusing on:
+
+1. Critical Safety & Order Lifecycle:
+   - Does the 15:15 IST EOD square-off reliably close open broker positions even if incoming candle timestamps are delayed or unfinalized?
+   - Are there any scenarios where an open position could be left orphaned or unmonitored at broker level?
+   - Does `_verify_protective_exit` properly handle partial fills or broker API failures?
+
+2. Feed Drop & Stale Data Resilience:
+   - When the spot index feed drops (or WebSocket freezes), does Stop-Loss and Target monitoring continue safely for the open option position?
+   - Does quote fetching properly reject stale cached quotes (`for_order_entry=True`)?
+   - Is the fallback mechanism on exit quote failure completely safe (preventing execution at arbitrary/entry limit prices)?
+
+3. Race Conditions, T18 Conflicts & Boundaries:
+   - Does the engine properly reject simultaneous opposing signals (`CONFLICTING_SIGNALS_REJECT` - e.g., both high and low swept on a wide bar)?
+   - Are active sweeps cleanly expired at session boundaries (11:30 and 14:45 IST) without getting stuck in state?
+   - Is there any memory leak, unbounded list growth, or dictionary iteration mutation during runtime?
+
+4. State Persistence & Restart Recovery:
+   - If the engine process crashes and restarts mid-session with an open trade, will it correctly reconcile broker positions and resume tracking without duplicating orders or resetting daily trade caps?
+
+Output Format:
+- Severity ranking: [CRITICAL P0 / HIGH P1 / MEDIUM P2 / CLEAN]
+- For any issue found: Point to the exact line/function, explain the failure scenario, and provide the exact Python code fix.
+- If everything is solid: Give a clear go-ahead for live paper testing.
+```
+
+---
+
+### Is Review ke baad kya karna hai?
+Agar wo independent AI koi valid P0/P1 edge case identify karta hai, toh hum use commit karne se pehle turant fix kar lenge. Agar wo **CLEAN** bol deta hai, toh aap 100% confidence ke sath Monday ko paper trading execute kar sakte hain.
+
+Aap diff generate karke check karwayein, aur agar reviewer koi feedback ya doubt deta hai, toh yahan share karein—hum use analyze karke resolve kar denge!
+---
 Antigravity ka response review karne ke baad **Project Manager assessment**:
 
 ### 🎯 PM Verdict: Excellent Execution (100% Phase 2 Complete)
