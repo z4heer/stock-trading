@@ -1,5 +1,57 @@
-Aapne jo latest document add kiya hai — **`SWINGPILOT_AI_HANDOFF_STATUS.md` (Dated: 7 December 2026, 15:52 IST)** — uska complete review aur current system status summary niche diya gaya hai:
+## work
+**In files ko bilkul bhi Git par PUSH NAHI karna hai.** 
 
+Aur branches cleanup ke liye bhi step-by-step guidance niche di gayi hai:
+
+---
+
+### 1. In Files ko Push Kyun NAHI Karna?
+
+Aapke `git status` mein jo files dikh rahi hain, unme se **ek bhi file actual application code (`.py`) nahi hai**:
+* **`logs/*.json`, `logs/*.jsonl` (Modified & Untracked):** Yeh live market running engines ke **runtime state, active cache, telemetry events, aur rate-limit locks** hain. Yeh har second/minute update hote rehte hain. Inhe Git repo mein commit karne se Git history dirty aur bloated ho jayegi.
+* **`backups/baseline_2026-12-07_round6b/` (Untracked):** Yeh aapka **local immutable backup** hai jo recovery audit ke liye disk par rakha gaya hai. Isko repo mein push nahi karna.
+* **`logs/eod_archive/`, `logs/today_eod_raw.txt` (Untracked):** Yeh aapke **local EOD collector ke evidence dumps** hain, jo aapke system par local audit trial ke liye safe hain.
+
+> **Verdict:** Inhe **`git add` ya `git push` bilkul mat kijiye.** Inhe local disk par as-it-is rehne dein taaki running engines apna state bina kisi interruption ke maintain rakhein.
+
+---
+
+### 2. Feature Branches Cleanup Kaise Karein?
+
+Aapka current branch **`dev`** hai aur wo `origin/dev` ke sath 100% up to date hai. `feat/phase2-engine-alignment` ka code already merge ho chuka hai.
+
+Feature branches ko safe tareeqe se delete karne ke liye:
+
+#### Step 1: Safe Delete Check (`-d` use karein, `-D` nahi)
+Terminal par run karein:
+```bash
+# Agar branch dev mein merge ho chuki hai, toh ye safely delete ho jayegi:
+git branch -d feat/phase2-engine-alignment
+git branch -d feat/equity-liquidity-sweep
+```
+
+* Agar Git output deta hai: `Deleted branch feat/...`, toh clean ho gaya.
+* Agar Git warning deta hai: `error: The branch ... is not fully merged`, toh **zabardasti `-D` mat chalana**. Us branch ko waise hi chhod dein jab tak confirmation na ho.
+
+---
+
+### 3. In Future: Runtime Logs Git Status mein baar-baar na dikhein (Recommended)
+
+Agar aap chahte hain ki `logs/` aur `backups/` baar-baar `git status` mein show na hon, toh inhein `.gitignore` mein add kiya ja sakta hai (optional, but clean practice):
+
+```bash
+# Verify karein ki .gitignore mein logs aur backups ignore hain ya nahi
+echo "logs/today_eod_raw.txt" >> .gitignore
+echo "logs/eod_archive/" >> .gitignore
+echo "backups/" >> .gitignore
+```
+
+---
+
+### 🎯 Summary Action:
+1. **Push:** Kuch bhi push nahi karna (Codebase already up to date hai).
+2. **Branches:** `git branch -d feat/phase2-engine-alignment` chala kar safely clean kar lein.
+3. **Market Forward Validation:** System kal subah **Full Session 1** ke pre-market launch ke liye 100% untouched aur ready hai!
 ---
 
 ### 📌 Key Highlights & Major Updates (What Changed Today)
