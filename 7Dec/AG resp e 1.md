@@ -1,20 +1,78 @@
-Ran search stale-date and rate-limit lock logic · Exited with code 1
-Ran inspect Dec 7 EOD archive and caches
-Ran confirm GitHub remote heads and dev integrity
-Ran inspect lock file, equity state, and EOD archive contents
-Analyzed engine.py:L320-440
-Analyzed providers.py:L1-120
-Ran inspect rate-limit helper and equity load_state
-Analyzed liquidity_vwap_telemetry_2026-12-07.jsonl:L1-8
-Analyzed v3_telemetry_2026-12-07.jsonl:L1-2
-Analyzed engine.py:L735-820
-Analyzed feed_health.py:L35-78
-Ran verify OS epoch vs rate-limit lock and Dec 7 telemetry · Exited with code 1
-Ran verify OS epoch vs rate-limit lock and clock · Exited with code 1
-Ran verify OS epoch vs rate-limit lock and clock
-Analyzed controller.py:L290-348
-Ran inspect Dec 7 archive subdirectories and forward test state
+## tasks
+Excellent. AG ne hamare dono workstreams ko correctly acknowledge kiya hai. Meri review mein **December 8 ka plan aligned hai.** Ek technical detail bhi achhi tarah identify hui hai: post-market CLI run aur controlled Python replay dono alag purposes serve karte hain.
 
+## **1. Trading System — tomorrow**
+
+Plan aligned
+
+- Branch: `dev`
+- Commit: `badca1cd...`
+- Existing runtime state preserve karna.
+- Old December 2 LIQ_VWAP fixture ko startup par safely ignore hote verify karna.
+- OpenAlgo Analyze/Paper mode aur broker flat state confirm karna.
+- Actual expiry ke according `IS_EXPIRY_DAY` verify karna.
+
+**My condition:** Pre-market checks pass hone ke baad hi engine launch. Koi uncertainty ho toh NO LAUNCH until resolved.
+
+## **2. Shadow Observer P1 — tomorrow after 15:30**
+
+AG ne ek important technical distinction identify kiya hai:
+
+**Test A: Controlled Python replay**
+
+Fresh classification testing
+
+`reference_now_ist` ko 09:20–09:30 observation window mein set karke:
+
+- HIGH / NORMAL / LOW
+- Gap and RV
+- VIX and ATM IV
+- Missing-data handling
+
+**Test B: Actual CLI execution after 15:30**
+
+Freshness / fail-closed testing
+
+Morning fixtures ab stale honge. Expected result: `STALE_DATA` → `INSUFFICIENT DATA`.
+
+Dono tests useful hain. Lekin Test B mein stale data reject hona expected behaviour hai, fresh market classification ka evidence nahi.
+
+## **3. One additional check I recommend**
+
+Python replay mein `reference_now_ist` inject karne se freshness test pass ho sakta hai, lekin ensure karein ki:
+
+- EOD snapshot actual previous trading session ka ho.
+- Morning snapshot correct date ka ho.
+- Timezone explicitly IST ho.
+- Artificial clock sirf test harness mein ho, production system clock ko modify na kare.
+- Output directory isolated ho.
+- Test report synthetic fixtures aur actual market data ko clearly distinguish kare.
+
+## **4. Tomorrow's final schedule**
+
+| Time         | Activity                                      |
+| ------------ | --------------------------------------------- |
+| 09:00–09:15  | Trading pre-market checks                     |
+| 09:15 onward | Approved three-engine forward validation      |
+| Market hours | Normal monitoring; P1 inactive                |
+| 15:15–15:30  | Trading EOD handover and evidence collection  |
+| After 15:30  | Shadow Observer offline functional validation |
+| EOD          | Both workstreams' separate reports            |
+
+## **5. My final recommendation**
+
+**Abhi AG ko aur development task mat dijiye.** Plan locked rakhein.
+
+Kal humein teen independent results chahiye:
+
+1. Trading engines: session eligibility and operational health.
+2. Shadow Observer: offline functional test results.
+3. Market-data validation: pending until actual NIFTY/SENSEX EOD and morning inputs are available.
+
+Ek distinction yaad rakhein: **27/27 software tests pass hona aur real market volatility classification accurate hona do alag achievements hain.**
+
+Kal ka objective naya code banana nahi, existing implementation ko disciplined tareeke se validate karna hai.
+---
 # Consolidated Operational Alignment & Preparation Report — December 8, 2026
 
 All verification checks reported below were executed strictly read-only. No files, runtime logs, broker state, branches, or remotes were modified.
