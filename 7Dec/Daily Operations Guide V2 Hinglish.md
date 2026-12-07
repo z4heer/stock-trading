@@ -1,0 +1,438 @@
+# SwingPilot -- Daily Operations Guide V2 (Hinglish)
+
+> **Purpose:** Beginner traders aur developers ke liye daily pre-market checks, safe launch, market-hours monitoring, troubleshooting, EOD audit, isolated Shadow Observer testing aur development governance ka practical operating manual.
+>
+> **Project:** `option-trailing-algo`  
+> **Effective baseline:** `dev` at `badca1cd20084f8b7ed68b7061d1169017dd7892`  
+> **Timezone:** `Asia/Kolkata` (IST)  
+> **Operating mode:** Analyze / Paper Trading  
+> **Status:** **LIVE trading is NOT approved.**
+
+---
+
+## 1. Roles, Authority aur Safety Boundaries
+
+Kaun kya decide aur execute kar sakta hai, yeh bilkul clear rehna chahiye:
+
+| Role | Responsibility aur Final Authority |
+|---|---|
+| **Project Owner** | Strategy aur risk rules par final authority; PAPER/LIVE mode change, code integration/merge/deployment, aur authorized operation ke bahar kisi bhi broker/API activity ka approval sirf Owner deta hai. |
+| **Antigravity / Developer** | Sirf explicitly approved scope implement karta hai; code review, testing aur documentation update karta hai; har claimed fix ke liye verified evidence deta hai. Strategy, risk, capital, execution ya deployment settings independently change **nahi** kar sakta. |
+| **Independent Reviewer** | Code changes, test results, runtime evidence aur operational risks review karta hai aur `PASS` / `FAIL` / `INCOMPLETE` recommendation deta hai. Reviewer ki recommendation LIVE trading ya merge authorization **nahi** hoti. |
+
+---
+
+## 2. System Overview aur Engine Matrix
+
+Is setup mein ek supporting gateway, master launcher/utilities aur teen alag trading engines hain. Shadow Observer isse **bilkul alag** offline research component hai.
+
+| Component | Script / Location | Role |
+|---|---|---|
+| OpenAlgo Gateway | `~/trading-projects/openalgo` | Fyers broker connectivity, market-data access aur order routing gateway (**trading strategy engine nahi hai**). |
+| Engine 1 -- Options Momentum V4.0 | `engines/options_momentum/engine.py` | Options momentum setup: Option VWAP + 9/21 EMA + `Close > Open` + volume confirmation. |
+| Engine 2 -- Cash Equity Liquidity Sweep V2.1 | `engines/equity_intraday/engine.py` | Selected top-4 Sensex-30 stocks (`NSE`) mein bi-directional intraday liquidity sweep setups. |
+| Engine 3 -- Liquidity Sweep + VWAP | `engines/liquidity_vwap/live_runner.py` | `PDH`/`PDL` aur `FSH`/`FSL` liquidity sweep, reclaim aur Option VWAP setups. |
+| Master Launcher | `morning_launch.py` | Screeners run karta hai, `daily_targets.json` banata hai aur enabled engines ko `algo_sess0` tmux session mein launch karta hai. |
+| Health Check | `status.sh` | Running services, gateway aur engine processes ki current health check karta hai. |
+| EOD Evidence Collector | `collect_eod.sh` (`scripts/eod_collect.py`) | Read-only daily archive, immutable `SHA256SUMS`, `broker_snapshot.json` aur raw AI bundle banata hai. |
+| Disconnect & 429 Recovery Guide | `docs/INTERNET_DISCONNECT_RECOVERY_GUIDE_HINGLISH.md` | Internet outage aur broker 429 cooldown recovery steps. |
+| EOD AI Report Prompt | `docs/EOD_AI_REPORT_GENERATION_PROMPT.md` | 4 structured daily validation reports generate karne ka prompt. |
+| Shadow Observer P1 *(Isolated Research)* | Branch `feature/shadow-observer-p1` (separate worktree) | EOD-to-morning volatility research tool; zero trading capability, zero live API polling, `dev` se completely alag. |
+
+### Engine Matrix (Source/Config Reference — Multi-Session Validation Pending)
+
+| Engine | `tmux` Window | Capital / Sizing (`config.py`) | Key Session Windows (IST) | Daily Limits & Kill-Switches | Trade / Telemetry Logs |
+|---|---|---|---|---|---|
+| **Options Momentum V4.0** | `algo_sess0:0` (`options`) | 1 lot (`₹4,000–₹5,500/lot` re-checked at order trigger; `₹1,500–₹2,500` if `IS_EXPIRY_DAY=TRUE`); `SENSEX=20` (Dec 2026) / `25` (`>= 2027-01-01`), `NIFTY=65`; `MIN_DTE=2` | **09:15–09:30** Observe & hydrate 3m<br>**09:30–11:00** `1.3x` Vol<br>**11:00–13:30** `0.95x` Vol *(midday regime-flip reassessment `OPTIONS_ENABLE_MIDDAY_REASSESSMENT=FALSE`)*<br>**15:15** MIS square-off | Max `3` trades/day; Max `25%` SL cap; `-₹1,200` daily loss cap + pre-trade 1R headroom guard | `v3_paper_trades_log.csv`<br>`logs/v3_telemetry.jsonl` |
+| **Cash Equity Liquidity Sweep V2.1** | `algo_sess0:1` (`equity`) *(auto-launched jab watchlist non-empty ho)* | Up to `₹25,000` MIS notional; `₹400` fixed risk/trade (`<= 0.8%` SL); Top-4 Sensex-30 (`NSE`, `EQUITY_DIRECTION=BOTH`) | **09:15–10:15** OR observe & VWAP hydrate<br>**10:15–13:15** OR lock & bi-dir sweep/reclaim<br>**13:30** Hard flatten / MIS square-off | Max `2` trades/day; Max `1` open position; `-₹800` daily kill-switch; 4-state feed machine + verified exit | `equity_paper_trades_log.csv`<br>`logs/equity_sweep_telemetry.jsonl` |
+| **Liquidity Sweep + VWAP** | `algo_sess0:2` (`liq_vwap`) *(controlled by `ENABLE_LIQUIDITY_VWAP_ENGINE`)* | Strictly 1 lot closest-to-ATM in `₹4,000–₹5,500/lot`; `SENSEX 20/25`, `NIFTY 65`; `MIN_DTE=2`; `LIQUIDITY_VWAP_PAPER_MODE=TRUE` default | **09:15–09:30** Opening cooldown<br>**09:30–11:30** `PDH`/`PDL` sweep<br>**09:30–13:30** 5-bar fractal marking<br>**13:30–14:45** `FSH`/`FSL` + Option VWAP<br>**15:15** Hard square-off | Max `3` trades/day; `2` full SLs or `-₹1,200` daily cap $\rightarrow$ `DAILY_HALT`; `+1.5R` BE; `3.0R` target; 30s WS watchdog | `logs/liquidity_vwap_telemetry.jsonl` |
+
+> **Beginner Note:** Engine enabled hona aur us din trade milna alag baatein hain. Valid setup nahi bana toh **No Trade** ek normal aur healthy outcome hai.
+
+---
+
+## 3. Daily Trading Operations (IST Schedule)
+
+### A. Pre-Market Checklist (`09:00–09:15 IST`)
+
+Kuch bhi launch karne se **pehle** yeh sab checks `~/trading-projects/option-trailing-algo` mein run aur verify karein:
+
+1. **Verify branch `dev` aur exact commit:**
+   ```bash
+   cd ~/trading-projects/option-trailing-algo
+   git branch --show-current
+   git rev-parse HEAD
+   ```
+   - **Purpose:** Confirm exact approved trading codebase launch ho rahi hai.
+   - **Expected output:** `dev` aur `badca1cd20084f8b7ed68b7061d1169017dd7892`.
+   - **Failure condition:** Different branch (e.g., `feature/shadow-observer-p1`) ya mismatching commit hash.
+   - **Safe recovery:** Launch mat karein; branch/commit discrepancy Project Owner ko escalate karein (bina approval reset/checkout na karein).
+
+2. **Verify protected Round 6B checksums:**
+   ```bash
+   sha256sum -c backups/baseline_2026-12-07_round6b/SHA256SUMS.txt
+   ```
+   - **Purpose:** Verify protected Round 6B files tampered nahi hain.
+   - **Expected output:** Har listed file par `: OK`.
+   - **Failure condition:** Kisi bhi file par `FAILED` ya `No such file`.
+   - **Safe recovery:** Launch stop karein (`No-Go`) aur mismatch Project Owner ko report karein.
+
+3. **Check unexpected code changes:**
+   ```bash
+   git status --short
+   ```
+   - **Purpose:** Confirm `engines/`, `broker_adapter.py`, `config.py`, ya `morning_launch.py` mein koi unexpected change nahi hai.
+   - **Expected output:** Sirf expected `.gitignore` aur runtime `logs/*` files (zero modified `.py` strategy/adapter files).
+   - **Failure condition:** Unapproved `.py` ya config file modification dikhna.
+   - **Safe recovery:** Existing files ko clean/overwrite/reset kiye bina `No-Go` declare karein aur Owner review lein.
+
+4. **Boot OpenAlgo Gateway aur Fyers connectivity verify karein (`09:05 IST`):**
+   ```bash
+   date
+   tmux kill-session -t openalgo 2>/dev/null || true
+   tmux new-session -d -s openalgo -c ~/trading-projects/openalgo "source venv/bin/activate && python3 app.py; exec bash"
+   tmux attach -t openalgo
+   ```
+   - **Purpose:** Broker API / WebSocket gateway start karna (`tmux` `openalgo` session mein).
+   - **Expected output:** `Running on http://127.0.0.1:5000`; phir `Ctrl+B`, `D` se safely detach karein.
+   - **Failure condition:** Port conflict, traceback, ya gateway URL unreachable.
+   - **Safe recovery:** Gateway logs inspect karein (`tmux attach -t openalgo`); duplicate gateway process launch na karein. Agar gateway pehle se healthy chal raha hai toh `tmux kill-session -t openalgo` unnecessary na chalayein.
+
+5. **Confirm Analyze / Paper mode:**  
+   Browser mein `http://127.0.0.1:5000` kholein, Fyers login successful confirm karein, aur verify karein ki **Analyze Mode** active hai (`config.py` mein `MODE="OPENALGO"` Analyze Mode ke through paper routing karta hai; `LIQUIDITY_VWAP_PAPER_MODE` aur `EQUITY_PAPER_MODE` defaults `TRUE` rahein).
+
+6. **Confirm broker state completely flat hai:**  
+   OpenAlgo dashboard (`positionbook` aur `orderbook`) mein check karein:
+   - **Zero** open positions
+   - **Zero** pending/open orders
+   *(Note: Persisted engine state files `reconcile_on_startup()`, `load_and_reconcile_state()`, aur `load_options_state()` check karti hain ki `saved["date"] == today_str` — pichhle din ki state files automatically ignore hoti hain, isliye runtime `logs/` manually delete/reset na karein.)*
+
+7. **Verify configuration (`config.py` aur environment variables):**
+   - `ENABLE_LIQUIDITY_VWAP_ENGINE=TRUE`
+   - `MIN_DTE=2`
+   - `AUTO_INDEX_ROTATION=TRUE`
+   - `OPTIONS_ENABLE_MIDDAY_REASSESSMENT=FALSE`
+   - `EQUITY_DIRECTION=BOTH`
+   - `IS_EXPIRY_DAY`: verify karein ki yeh actual selected instrument aur contract expiry se match karta ho (bina Project Owner approval ke koi unapproved override na lagayein).
+
+8. **Run pre-launch verification checks:**
+   ```bash
+   cd ~/trading-projects/option-trailing-algo
+   source venv/bin/activate
+   python3 engines/liquidity_vwap/forward_test_runner.py
+   python3 morning_launch.py --dry-run
+   ```
+   - **`python3 engines/liquidity_vwap/forward_test_runner.py`:**
+     - **Purpose:** Offline simulated `LiquidityVWAPEngine` sanity check (`offline_sim=True`, synthetic `2026-11-30` session).
+     - **Side effects:** Yeh completely read-only **nahi** hai — yeh `logs/forward_test_telemetry.jsonl` ko rewrite/truncate aur `logs/forward_test_state.json` ko write karta hai (live trading logs se alag).
+     - **Expected output:** `[INIT] Selected Index: NIFTY ...`, `=== FORWARD TEST SUMMARY ===`, 2 simulated trades, aur `Total Session Realized PnL: ... | Full SLs: ...`.
+     - **Failure condition:** `AssertionError`, `ImportError`, ya non-zero traceback.
+     - **Safe recovery:** Launch mat karein; venv/code discrepancy investigate karein aur Owner ko report karein.
+   - **`python3 morning_launch.py --dry-run`:**
+     - **Purpose:** Live OpenAlgo screeners test karke dry-run launch summary check karna (bina `algo_sess0` tmux launch kiye).
+     - **OpenAlgo dependency & side effects:** Yeh completely read-only **nahi** hai — OpenAlgo gateway UP aur Fyers-logged-in hona zaroori hai (`MODE="OPENALGO"`), aur yeh `daily_targets.json` + `logs/pdh_pdl_cache.json` ko write/update karta hai.
+     - **Expected output:** Screener output, `[SAVED] Daily targets written to ...`, aur `[DRY RUN] Would launch algo_sess0: options=True, equity=..., liq_vwap=...` (`[WARNING] Strike screener returned no sweet-spot strikes...` par fallback `config.CANDIDATE_STRIKES` use hota hai).
+     - **Failure condition:** `[ABORT] OpenAlgo broker session not returning live quotes. Log in at http://127.0.0.1:5000 and retry.` (exit code `1`).
+     - **Safe recovery:** Step 4–5 (OpenAlgo + Fyers login + network) verify karein aur `--dry-run` retry karein; fail rahe toh `No-Go` declare karein.
+
+> **Go / No-Go Rule:** Agar upar ka koi bhi mandatory check fail ho, incomplete ho, ya broker state/mode/config uncertain lage toh **engines launch na karein**. Turant Project Owner ko report karein.
+
+---
+
+### B. Safe Engine Launch (`09:10–09:15 IST`)
+
+Sirf jab sabhi pre-market checks pass ho jayein:
+
+```bash
+cd ~/trading-projects/option-trailing-algo
+source venv/bin/activate
+python3 morning_launch.py --attach
+```
+- **Purpose:** Equity aur Options screeners run karke `daily_targets.json` aur `pdh_pdl_cache` seed karna, 5s pause ke baad enabled engines ko `algo_sess0` mein launch karna aur attach hona.
+- **Expected output:** Screener logs, `[SAVED] Daily targets written to ...`, `[PACING] Waiting 5.0s...`, aur `[TMUX] Started algo_sess0:0 (options)...` (+ conditional `:1 (equity)` / `:2 (liq_vwap)`).
+- **Failure condition:** `[ABORT] OpenAlgo broker session not returning live quotes...`, `[ERROR] tmux binary not found...`, ya non-zero exit.
+- **Safe recovery:** OpenAlgo/Fyers login aur `tmux` availability verify karein; blind repeat launch na karein (`algo_sess0` inspect karne ke baad Section 6 ke recovery commands use karein).
+
+**Expected `tmux` Windows:**
+
+| Window | Window Name | Engine |
+|---|---|---|
+| `algo_sess0:0` | `options` | Options Momentum |
+| `algo_sess0:1` | `equity` | Equity Intraday *(when watchlist non-empty)* |
+| `algo_sess0:2` | `liq_vwap` | LIQ_VWAP *(when `ENABLE_LIQUIDITY_VWAP_ENGINE=TRUE`)* |
+
+*(Note: Agar `equity` watchlist empty hone par skip ho toh `liq_vwap` index `1` par launch hota hai.)*
+
+**Health Monitoring Check (new terminal tab mein):**
+```bash
+cd ~/trading-projects/option-trailing-algo
+./status.sh
+```
+- **Purpose:** OpenAlgo gateway HTTP reachability, active `tmux` windows aur teeno engines ke aaj ke CSV/JSONL state aur P&L summary dekhna.
+- **Expected output:** `OpenAlgo: UP(200) | tmux: [...] | Options: ... | Equity: ... | LiqVWAP: ...`.
+- **Failure condition:** `OpenAlgo: DOWN`, missing `tmux` window, ya `Permission denied` (`bash status.sh` chalayein).
+- **Safe recovery:** Affected window inspect karein (`tmux capture-pane -pt algo_sess0:<name> -S -60`); `OpenAlgo: DOWN` ho toh gateway session verify karein.
+
+**Important Rules:**
+- Duplicate engine processes launch na karein.
+- Market hours mein `morning_launch.py --attach` dobara na chalayein (yeh existing `algo_sess0` ko kill/recreate kar deta hai).
+
+---
+
+### C. During Market Hours (`09:15–15:20 IST`)
+
+> **`09:15–09:30 IST` Initial Observation & Cooldown Rule:** Options Momentum 3m bars hydrate karta hai, Cash Equity session VWAP/Freeze Box observe karta hai, aur LIQ_VWAP opening cooldown mein rehta hai. **Is `09:15–09:30 IST` window mein manual ya forced entry bilkul na karein.**
+
+Regularly monitor karein:
+- Engine health aur heartbeat (`./status.sh` + `tmux` panes)
+- Data-feed freshness (`FEED_LIVE` vs `FEED_STALE` / `FEED_DEAD`)
+- Open positions aur pending orders (OpenAlgo dashboard + telemetry)
+- Broker/API errors aur HTTP `429` warnings
+- Rate-limit cooldowns (`logs/rest_rate_limit_lock.json`)
+- Position sizing aur risk limits (`capital band`, `1R headroom`, daily max loss)
+- Engine-specific state transitions
+
+**Strict Guardrail:** Engine ko force-continue karwane ke liye strategy parameters, state files (`logs/*_state.json`), ya runtime locks (`logs/rest_rate_limit_lock.json`) ko manually edit/delete **na karein**.
+
+#### Critical Issue Response Protocol
+Agar market hours mein koi critical issue aaye:
+1. Logs aur current status capture karein (`./status.sh` aur `tmux capture-pane`).
+2. Identify karein ki kaunsa engine affected hai (`options`, `equity`, ya `liq_vwap`).
+3. Us engine ka documented recovery procedure follow karein (Section 6 / Section 8 / `docs/INTERNET_DISCONNECT_RECOVERY_GUIDE_HINGLISH.md`).
+4. Jab zaroori aur authorized ho, sirf affected process ko cleanly stop karein (poora system blindly kill na karein).
+5. Unresolved risk ko turant **Project Owner** ko escalate karein.
+
+---
+
+### D. End-of-Day Audit & Archival (`15:20+ IST`, After Market Closure)
+
+Sabhi engines ke square-off (`13:30` Equity / `15:15` Options & LIQ_VWAP) aur EOD handover complete hone ke baad, `algo_sess0` stop karne se **pehle**:
+
+```bash
+cd ~/trading-projects/option-trailing-algo
+./collect_eod.sh
+```
+- **Purpose:** Read-only EOD collector (`scripts/eod_collect.py`) chalakar immutable `logs/eod_archive/<YYYY-MM-DD>/`, `manifest.json`, `broker_snapshot.json`, `SHA256SUMS` aur `logs/today_eod_raw.txt` banana.
+- **Expected output:** `completeness: "COMPLETE"` (jab primary telemetry, primary CSVs aur `broker_snapshot.json` verified hon) aur `VERIFIED_FLAT`.
+- **429 Cooldown / Offline Failure Condition (`NOT_VERIFIED`):** Collector `logs/rest_rate_limit_lock.json` check karke sequential read-only OpenAlgo probes (`analyzerstatus`, `positionbook`, `orderbook`) karta hai. Agar HTTP `429` cooldown active ho (`reason: "rest_429_cooldown_active"`) ya OpenAlgo API unavailable ho, toh yeh `broker_status: "NOT_VERIFIED"` aur `completeness: "PARTIAL"` mark karta hai — **yeh kabhi flat guess nahi karta.**
+- **Safe recovery:** Cooldown clear hone / OpenAlgo verify karne ke baad broker UI (`http://127.0.0.1:5000`) se manually flat state confirm karein; archive delete na karein.
+
+IST-safe date ke saath archive integrity, broker snapshot aur logs verify karein:
+```bash
+IST_DATE=$(TZ=Asia/Kolkata date +%Y-%m-%d)
+(cd "logs/eod_archive/${IST_DATE}" && sha256sum -c SHA256SUMS)
+cat "logs/eod_archive/${IST_DATE}/broker_snapshot.json"
+cat v3_paper_trades_log.csv
+cat equity_paper_trades_log.csv
+tail -n 30 logs/liquidity_vwap_telemetry.jsonl logs/equity_sweep_telemetry.jsonl logs/v3_telemetry.jsonl
+```
+- **Purpose:** Archive checksums, OpenAlgo `broker_snapshot.json` flatness aur teeno engines ke CSV/telemetry logs confirm karna.
+- **Expected output:** Har archive file par `: OK`; `broker_snapshot.json` mein `"broker_status": "VERIFIED_FLAT"`, `"open_positions": []`, `"open_orders": []`.
+- **Failure condition:** Kisi file par `FAILED` checksum, `"broker_status": "NOT_VERIFIED"`, ya non-empty `open_positions`/`open_orders`.
+- **Safe recovery:** `algo_sess0` kill na karein; OpenAlgo position/order book reconcile karein aur discrepancy Project Owner ko escalate karein.
+
+Checklist before closing `algo_sess0`:
+- [ ] EOD archive (`logs/eod_archive/<IST_DATE>/`) successfully complete hua (`manifest.json` + `SHA256SUMS` match `OK`).
+- [ ] `broker_snapshot.json` aur OpenAlgo UI dono mein broker state `VERIFIED_FLAT` hai (`NOT_VERIFIED` nahi, zero open positions, zero unintended pending orders).
+- [ ] Teeno engines ke results **separately** record aur verify hue hain.
+- [ ] `docs/EOD_AI_REPORT_GENERATION_PROMPT.md` se consolidated + engine-wise report generate hui hai aur session clearly **`PASS` / `FAIL` / `INCOMPLETE`** mark hua hai.
+- [ ] Zero open exposure confirm hone ke baad hi engines stop karein:
+  ```bash
+  tmux kill-session -t algo_sess0
+  ```
+  - **Important Shutdown Caveat:** `tmux kill-session -t algo_sess0` sirf engine tmux windows/processes stop karta hai — **yeh broker positions close nahi karta** aur **independent `openalgo` gateway session ko stop nahi karta** (`openalgo` tabhi stop karein jab gateway intentionally band karna ho).
+
+> **Important:** EOD collection (`./collect_eod.sh`) complete hone ka matlab automatically yeh **nahi** hai ki forward validation complete ya `PASS` ho gayi.
+
+---
+
+## 4. Forward Validation Governance
+
+- Trading baseline **`dev`** (`badca1cd20084f8b7ed68b7061d1169017dd7892`) par fixed rahega.
+- **Dec 7, 2026** sirf partial/baseline activation session tha — isse full-session count mein **shamil nahi** kiya jayega.
+- **Dec 8, 2026** **Full Session 1** tabhi count hoga jab saari existing full-session eligibility criteria satisfy hon.
+- **Target:** `5–6` eligible full market sessions.
+- Validation period mein explicit owner approval ke bina koi strategy logic change na karein.
+- Failures, missed opportunities, API errors aur incomplete telemetry ko honestly record karein.
+- Chhote screening sample se strategy profitability ya permanent edge ka claim **na karein**.
+
+---
+
+## 5. Daily Command Card & `tmux` Beginner Guide
+
+### Quick Command Card
+
+| Time (IST) | Action | Command |
+|---|---|---|
+| `09:00–09:15` | Repo & checksum verify | `git branch --show-current`, `git rev-parse HEAD`, `sha256sum -c backups/baseline_2026-12-07_round6b/SHA256SUMS.txt` |
+| `09:05` | OpenAlgo gateway start/check | `tmux new-session -d -s openalgo ... python3 app.py` -> verify `http://127.0.0.1:5000` + Fyers login + Analyze Mode |
+| `09:10–09:15` | Pre-launch checks | `python3 engines/liquidity_vwap/forward_test_runner.py` & `python3 morning_launch.py --dry-run` |
+| `09:10–09:15` | Master launch (once) | `python3 morning_launch.py --attach` |
+| `Market Hours` | Health monitoring | `./status.sh` |
+| `15:20+` | EOD collect & hash audit | `./collect_eod.sh` -> `IST_DATE=$(TZ=Asia/Kolkata date +%Y-%m-%d)`, `(cd "logs/eod_archive/${IST_DATE}" && sha256sum -c SHA256SUMS)`, `cat "logs/eod_archive/${IST_DATE}/broker_snapshot.json"` |
+| `After Audit` | Stop engine windows | `tmux kill-session -t algo_sess0` *(positions close nahi karta; `openalgo` gateway chalta rehta hai)* |
+
+### `tmux` Essential Shortcuts
+
+- Do alag sessions: `openalgo` (broker gateway) aur `algo_sess0` (trading engines).
+- Attach: `tmux attach -t algo_sess0`
+- Windows switch: `Ctrl+B` phir `0` (`options`), `1` (`equity`), `2` (`liq_vwap`), ya `n` (next)
+- Safe detach (process chalta rehta hai): `Ctrl+B` phir `D`
+- Inspect pane without attaching:
+  ```bash
+  tmux capture-pane -pt algo_sess0:options -S -60
+  tmux capture-pane -pt algo_sess0:equity -S -60
+  tmux capture-pane -pt algo_sess0:liq_vwap -S -60
+  ```
+- Stop current window process: `Ctrl+C` (sirf tab jab intentionally us window ko rokna ho).
+
+---
+
+## 6. Mid-Day Recovery (Existing Engines Ko Disturb Kiye Bina)
+
+Pehle repository root aur venv active karein (`cd ~/trading-projects/option-trailing-algo && source venv/bin/activate`):
+
+| Situation | Command | Purpose, Expected Output & Guardrail |
+|---|---|---|
+| Sirf `liq_vwap` window missing hai | `python3 morning_launch.py --liq-vwap-only` | **Purpose:** Running `options`/`equity` ko touch kiye bina `liq_vwap` add karna. **Expected:** `[TMUX] Added algo_sess0 (liq_vwap)...` ya `[TMUX] Kept existing...` **Failure:** `[ERROR] tmux binary not found...` ya pane exit -> log inspect karein. |
+| `algo_sess0` mein missing engine windows add karni hain | `python3 morning_launch.py --no-restart` | **Purpose:** Existing running windows ko kill kiye bina screeners run karke sirf missing windows add karna. **Expected:** `[TMUX] Kept existing...` aur missing window par `[TMUX] Added...` **Failure:** `[ABORT]` -> OpenAlgo login check karein. |
+| Special manual `LIQ_VWAP` debugging (`NIFTY` paper / explicit levels) | `python3 engines/liquidity_vwap/live_runner.py --auto --pdh <PDH> --pdl <PDL> --skip-history` ya `--index NIFTY --paper` | **Normal daily startup nahi hai.** `--pdh` aur `--pdl` **ek saath** positive (`--pdh >= --pdl`) dene zaroori hain (warna CLI error). `--paper` **sirf** is `live_runner.py` invocation par lagu hota hai — OpenAlgo Analyze Mode ya baaki engines ke paper mode ka proof **nahi** hai. Pehle confirm karein ki `algo_sess0` mein duplicate `live_runner.py` nahi chal raha. |
+
+### `09:20 IST` `--skip-history` Auto-Cache Behaviour (`live_runner.py`)
+- `09:20 IST` se pehle jab PDH/PDL `logs/pdh_pdl_cache.json` ya `--pdh`/`--pdl` se load hota hai, ya jab `429` cooldown active ho, `live_runner.py` **automatically** 1-minute REST `history()` hydration skip karta hai (`[HYDRATION SKIPPED] ... aggregating 1m bars purely from live WebSocket ticks`) aur 1m bars purely live WebSocket ticks se banata hai.
+
+Recovery ke baad hamesha verify karein (`tmux list-windows -t algo_sess0`, `tmux capture-pane -pt algo_sess0:liq_vwap -S -60`, aur `./status.sh`).
+
+---
+
+## 7. Rate-Limit (`broker_adapter.py`) & Analyze-Mode Guardrails
+
+- Primary live quotes OpenAlgo WebSocket cache se padhe jaate hain (normal quote fetch par REST call avoid hota hai; WS cache `<= 30s` sirf non-order monitoring ke liye use ho sakti hai).
+- WebSocket miss/stale par `get_quote()` maximum 1 REST `multiquotes` probe karta hai; failure ya `ltp <= 0` par **global 60-second REST cooldown** (`logs/rest_rate_limit_lock.json`) trigger hota hai.
+- Cooldown ke dauran REST `multiquotes` aur `history` polling pause hoti hai; engines passive WebSocket updates ka wait karte hain (`[FEED PAUSED - 429 COOLDOWN]`; LIQ_VWAP `5s` pause poll cadence rakhta hai).
+- **`< 10s` Cache Strictly Monitoring-Only:** `broker_adapter.py` `stale_cache=True` (`< 10s`) sirf monitoring (`for_order_entry=False`) ke liye de sakta hai — **order entry (`for_order_entry=True`) ke liye kabhi nahi.**
+- Analyze / Paper mode mein `place_market_order()` validated live `ltp` se `LIMIT` order with marketable buffer (`BUY +0.2%`, `SELL -0.2%`, `0.05` tick rounding) bhejta hai; Live Mode `MARKET` order preserve karta hai.
+
+---
+
+## 8. Common Errors & Engine Troubleshooting
+
+> **Safety First:** Error par pehle status aur logs inspect karein. Blind restart, duplicate launch, ya Live Mode switch na karein. Position status unclear ho toh naye orders rok dein.
+
+- **OpenAlgo URL open nahi ho raha:** `tmux ls` aur `tmux attach -t openalgo` se Python/port error check karein; duplicate gateway launch na karein.
+- **Fyers login / auth expire:** `http://127.0.0.1:5000` mein login aur Analyze Mode re-verify karein; auth clear hone tak engine healthy assume na karein.
+- **`algo_sess0` session missing:** Pehle `tmux ls` check karein; confirm absence, OpenAlgo health, repo directory aur `--dry-run` verify karne ke baad hi `python3 morning_launch.py --attach` run karein.
+- **Engine start hua lekin trade nahi le raha:** Entry window (`09:15–09:30` initial observation mein forced entry na karein), `daily_targets.json`, VWAP/EMA/Vol rules, trade cap, loss kill-switch ya `DAILY_HALT` check karein. Filters bypass na karein.
+- **`[FEED PAUSED - 429 COOLDOWN]`:** Crash nahi hai; 60s cooldown poora hone dein aur fresh WebSocket ticks resume hone ka wait karein.
+- **`ltp <= 0` / stale quote:** Entry rok dein, OpenAlgo/Fyers connection check karein, fresh quote ka wait karein (`< 10s` stale cache order entry ke liye kabhi force na karein).
+- **`morning_launch.py --attach` galti se dobara chal gaya (Duplicate-Launch Investigation):**
+  1. `tmux ls` aur `tmux list-windows -t algo_sess0` verify karein.
+  2. Duplicate processes check karein (`ps aux | grep -E "options_momentum|equity_intraday|live_runner"`).
+  3. `./status.sh` aur logs mein duplicate activity inspect karein.
+  4. OpenAlgo `positionbook` aur `orderbook` verify karein; jab tak positions aur duplicate status clear na ho, koi naya launch ya order na chalayein. Future recovery mein `--no-restart` ya `--liq-vwap-only` use karein.
+- **`status.sh` permission issue:** `ls -l status.sh` dekhein aur `bash status.sh` chalayein; file missing ho toh repository branch check karein.
+- **CSV/JSONL missing:** `pwd`, `ls -l logs/` aur engine ne us din event/trade generate kiya tha ya nahi verify karein.
+- **Daily loss limit / kill-switch (`DAILY_HALT` / `-₹1,200` Options & LIQ_VWAP / `-₹800` Equity):** Kill-switch bypass ya state reset karke same-day restart na karein.
+- **EOD par open position dikh rahi hai:** Entries stop karein, OpenAlgo aur broker position/order book reconcile karein; **yaad rakhein `tmux kill-session` positions close nahi karta** — broker-side flat confirm hone ke baad hi normal shutdown complete samjhein.
+
+---
+
+## 9. Shadow Observer -- Separate Isolated Operating Procedure
+
+Shadow Observer P1 (`EOD-to-Morning Volatility Context`) ek **independent offline research component** hai — trading system se bilkul alag.
+
+- **Feature branch:** `feature/shadow-observer-p1`
+- **Current reviewed development commit:** `1b70436ea0f0ae31ff98bb5ddf13f627b2c5d4e1` (isolated worktree `~/trading-projects/option-trailing-algo-p1`)
+- **Current Approved Scope Guardrails:**
+  - Sirf controlled fixtures ke saath **offline functional testing** approved hai (`15:30 IST` ke baad, trading aur EOD complete hone par).
+  - **Zero** live API capture ya broker polling (`allow_live_api=False`).
+  - **Zero** order placement ya simulated trading.
+  - Trading `logs/`, `engines/`, `backups/`, `config.py` ya `broker_adapter.py` mein **zero** changes.
+  - `dev` mein **zero** merge ya cherry-pick.
+
+### Approved Offline Test Procedure (Run Only After Market & EOD Work — Preferably After `15:30 IST`)
+
+Sabse pehle isolated P1 worktree aur trading repo ki `venv` interpreter path use karke supported CLI flags confirm karein:
+```bash
+cd ~/trading-projects/option-trailing-algo-p1
+../option-trailing-algo/venv/bin/python -m shadow_observer.controller --help
+```
+- **Purpose:** Offline CLI ke supported arguments verify karna (`--fixture-dir`, `--eod-date`, `--morning-date`, aur `--data-root`). Unsupported live flags add na karein aur production clock behaviour modify na karein.
+- **Expected output:** Usage help text (`exit 0`). Note: `-m shadow_observer.controller` run karne par `<frozen runpy>:128: RuntimeWarning: 'shadow_observer.controller' found in sys.modules after import of package 'shadow_observer'...` print hota hai — yeh benign package-import warning hai, error nahi.
+- **Failure condition & safe recovery:** `RuntimeError` (`allow_live_api=True`) ya `ValueError` (agar `--data-root` trading `logs/`/`engines/`/`backups/` se overlap kare) aaye toh alag isolated `--data-root` (jaise `/tmp/shadow_p1_out`) use karein.
+
+- **Test A -- Controlled Fixture Replay (Simulated `09:20–09:30 IST` Window):**
+  - **Purpose:** Python mein `StaticFixtureProvider` + `ShadowObserverController` ke saath `reference_now_ist` ko intended `09:20–09:30 IST` window mein inject karke full calculation aur classification verify karna (`allow_live_api=False` par).
+  - **Expected output:** `HIGH VOLATILITY`, `NORMAL VOLATILITY`, aur `LOW VOLATILITY` outputs with `rule_trace`, `5` distinct evidence families (`family_votes`), gap/RV/VIX/IV deltas, aur fail-closed invalid/missing-data rejections; outputs separate `--data-root` mein save hote hain.
+  - Resulting outputs ko clearly **synthetic / static fixture results** label karein (manual CSV fixtures milein toh unhe **manual-data-based** label karein).
+
+- **Test B -- CLI Stale-Data Protection (`15:30+ IST` Wall-Clock Check):**
+  - **Purpose:** `15:30 IST` ke baad normal wall-clock CLI run karke verify karna ki live wall-clock freshness guard stale morning snapshots ko reject karta hai:
+    ```bash
+    cd ~/trading-projects/option-trailing-algo-p1
+    ../option-trailing-algo/venv/bin/python -m shadow_observer.controller \
+      --fixture-dir <FIXTURE_DIR> --eod-date <EOD_DATE> --morning-date <MORNING_DATE> --data-root <ISOLATED_OUT_DIR>
+    ```
+  - **Paired EOD Fixture Requirement:** `<FIXTURE_DIR>/eod/` mein `--eod-date` ke liye valid paired EOD JSON (`<INSTRUMENT>_<EOD_DATE>.json`) aur `<FIXTURE_DIR>/morning/` mein `--morning-date` (`09:20–09:30 IST`) morning JSON **dono** maujood hone chahiye — warna validation `STALE_DATA` test karne se pehle hi `MISSING_EOD_SNAPSHOT` par fail ho jayega.
+  - **Expected output:** Benign `<frozen runpy>` `RuntimeWarning` + JSON `session_report` jisme morning validation `status_code="STALE_DATA"` aur classification `regime="INSUFFICIENT DATA"` ho (`exit 0`).
+  - **Failure condition & safe recovery:** Agar `MISSING_EOD_SNAPSHOT` ya path error aaye toh `<FIXTURE_DIR>/eod/` filenames aur alag `--data-root` check karein; wall-clock freshness bypass karne ke liye `controller.py` modify na karein.
+
+---
+
+## 10. Development & Code-Change Governance
+
+Har approved change strict sequence follow karega:
+
+`BUILD -> INDEPENDENT REVIEW -> OWNER APPROVAL -> CONTROLLED EXECUTION`
+
+**Developer Responsibilities:**
+1. Pehle approved scope confirm karein.
+2. Appropriate **isolated feature branch / worktree** mein kaam karein.
+3. **`dev` baseline ko intact preserve karein**.
+4. Unrelated refactoring avoid karein.
+5. Targeted regression tests add karein.
+6. WSL Python 3.12.3 virtual environment (`venv/bin/python`) mein relevant tests run karein.
+7. Changed files, commit hash, aur actual observed test evidence report karein.
+8. Operational behaviour change hone par documentation update karein.
+
+**Strict Prohibitions (Never Do Without Explicit Owner Approval):**
+- Existing work reset, clean, or overwrite na karein.
+- Runtime `logs/` ya state files delete/clean na karein.
+- Protected risk ya execution logic change na karein.
+- `dev` mein merge ya cherry-pick na karein.
+- Unapproved engine launch ya naya broker/API activity initiate na karein.
+
+---
+
+## 11. LIVE Trading Safety Prerequisites (NOT APPROVED)
+
+**LIVE trading abhi NOT APPROVED hai.** Future LIVE approval se pehle yeh sab separately establish aur independently verify hona zaroori hai:
+1. Broker-side protective stop-loss integration.
+2. Exchange order matching aur partial-fill handling.
+3. Order-state reconciliation.
+4. Recovery aur internet-outage behaviour.
+5. Risk-limit aur kill-switch validation.
+6. Independent end-to-end evidence.
+
+> **Paper-trading success akele LIVE trading approval ke liye sufficient nahi hai.**
+
+---
+
+## 12. Documentation Maintenance & Required Handover Report
+
+### Documentation Ownership Map
+- `docs/DAILY_OPERATIONS_GUIDE_HINGLISH.md` -- Daily operator instructions (Pre-market, Launch, Monitoring, Recovery, EOD, P1 Offline Ops, Governance).
+- `docs/FUNCTIONAL_SPEC.md` -- System ko kya karna chahiye, strategy aur risk rules *(update jab strategy/risk rules change hon)*.
+- `docs/TECHNICAL_SPEC.md` -- Modules, schemas, state handling, interfaces aur commands *(update jab implementation interfaces/schemas/commands change hon)*.
+- Shadow Observer Docs (`docs/SHADOW_OBSERVER_*.md` on `feature/shadow-observer-p1`) -- Separate architecture, data dictionary, spec, tests aur limitations.
+
+### Required Developer Handover Report (8 Mandatory Items)
+Har development ya operational task ke end par report mein yeh 8 points shamil karein (kisi bhi action ko bina verified evidence complete na batayein):
+1. What was done.
+2. Files changed.
+3. Branch and commit hash.
+4. Tests executed and exact results.
+5. Runtime or broker evidence (where applicable).
+6. Known limitations and unresolved issues.
+7. Safety impact.
+8. Explicit approval required for the next action.
