@@ -1,9 +1,62 @@
-Analyzed live_runner.py:L85-230
-Created phase5_preflight.py
-Ran run Phase 5 pre-disconnection checks and snapshot
-Analyzed live_runner.py:L25-80
-Analyzed live_runner.py:L225-260
+## Action items
+Bilkul. Abhi aapke immediate action items simple hain. Antigravity ki latest readiness report ke according **9/9 safety checks PASS** hain.&#x20;
 
+ag resp 3.md
+
+
+
+## **Phase 5 – Aapke immediate action items**
+
+**Step 1 – WAN disconnect**
+
+Ready
+
+- Router ka sirf WAN/Internet connection disconnect karein.
+- Wi-Fi aur local LAN connected rehna chahiye.
+- Laptop/WSL aur OpenAlgo ko band nahi karna hai.
+
+  **Step 2 – Time note karein**
+- WAN disconnect karne ka exact time note karein.
+- Example: 10:35:00 AM IST.
+
+  **Step 3 – 50–60 seconds wait karein**
+- Internet approximately 50–60 seconds disconnected rakhein.
+- Is duration mein koi engine manually restart ya stop nahi karna hai.
+
+  **Step 4 – WAN restore**
+- 50–60 seconds baad router ka WAN/Internet restore karein.
+- Internet wapas aate hi exact restoration time note karein.
+
+  **Step 5 – Antigravity ko inform karein**
+- WAN restore hone ke turant baad Antigravity ko batayein.
+- Usse recovery logs aur telemetry capture karne dein.
+
+  **Step 6 – Report share karein**
+- Antigravity ka complete Phase 5 recovery report yahan share karein.
+- Main independently audit karke PASS / FAIL / PARTIAL verdict dunga.
+
+## **Important – Ye 5 cheezein bilkul mat karna**
+
+1. Kisi bhi engine ko manually stop/restart mat karna.
+2. OpenAlgo gateway ko restart mat karna.
+3. Paper/Analyze execution settings change mat karna.
+4. Firewall ya routing configuration modify mat karna.
+5. Koi manual BUY/SELL order place mat karna.
+
+## **Antigravity ko ye message bhej sakte hain**
+
+Phase 5 pre-disconnection checklist reviewed. All 9 mandatory checks are clear.
+
+I will now disconnect only the router WAN/Internet connection for approximately 50–60 seconds, keeping local Wi-Fi/LAN active.
+
+Please monitor all three engines and OpenAlgo during the interruption. Do not restart engines, modify configurations, or change execution modes.
+
+I will inform you immediately after WAN restoration. Please capture the complete recovery evidence, including WebSocket reconnection, subscription replay, feed health transitions, broker reconciliation, candle backfill, and engine stability.
+
+Do not declare Phase 5 PASS until all recovery checks are verified.
+
+**Bas, abhi aapka kaam itna hi hai.** Baaki technical monitoring Antigravity karega. Report aane ke baad hum next decision lenge. 👍
+---
 ## Phase 5 – Pre-Disconnection Readiness Check (`ALL CLEAR`)
 
 All **9 mandatory pre-disconnection safety checks** passed at **`2026-12-07T10:30:55+05:30`**, and the baseline snapshot has been saved (`phase5_pre_snapshot.json`).
