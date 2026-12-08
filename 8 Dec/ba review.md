@@ -1,3 +1,64 @@
+## BA Gap Analysis
+Yeh deep-dive code audit kaafi valuable raha — isne **3 critical business/engineering gaps** aur **2 secondary structural flaws** pakde hain jo abhi ke Round 7 changes mein partially covered hain ya ek chhote contradiction mein phans sakte hain.
+
+Neeche poore teeno engines ka **Consolidated Business Analyst (BA) Gap Matrix & Priority Action Plan** hai:
+
+---
+
+### 1. Executive BA Gap Matrix (Priority Ranked)
+
+| Priority | Engine / Component | Exact Logic Flaw (`file:line`) | Business Impact | Action Recommendation |
+| --- | --- | --- | --- | --- |
+| **P0 (Critical Blocker)** | **Options Screener vs. Runtime Asymmetry** (`engines/options_momentum/screener.py:684-697` vs `engine.py:699-701`) | Runtime mein toh `OPTIONS_ALLOW_NO_DEPTH_FALLBACK=True` laga diya gaya, lekin subah `screen_strikes()` abhi bhi `bid > 0 and ask > 0` strictly require karta hai (`NO DEPTH` contracts ko `all_valid` se bahar kar deta hai). Agar 09:15 IST par OpenAlgo `BFO` quotes mein L2 depth missing hui, toh `screen_strikes` `[]` return karega aur engine stale hardcoded fallback `NIFTY01DEC26...` (`config.CANDIDATE_STRIKES`) par gir jayega! | **Catastrophic Morning Fallback:** Subah BFO depth missing hone par galat/expired strike string load ho sakti hai. | **Fix Now (Before Merge):** `screener.py` mein bhi `OPTIONS_ALLOW_NO_DEPTH_FALLBACK` respect karein (`ltp > 0` valid maan kar, spread check sirf tab lagayein jab `bid > 0 and ask > 0` ho). |
+| **P1 (Risk Over-Shoot)** | **`LIQ_VWAP` Missing Pre-Trade 1R Headroom Guard** (`engines/liquidity_vwap/engine.py:1326-1344, 1620-1705`) | Options Momentum mein `OptionsRiskHeadroomGuard` hai jo check karta hai ki `remaining_headroom >= planned_1r`, lekin `LIQ_VWAP` sirf check karta hai ki *abhi tak* realized loss `-₹1,200` cross hua ya nahi. Agar pehle trade mein `-₹900` loss hua, toh `LIQ_VWAP` doosra `-₹1,050` risk wala trade enter kar lega, jisse daily loss `-₹1,950` tak overshoot ho sakta hai. | **Unbounded Daily Cap Breach:** `-₹1,200` daily max loss cap easily break ho sakta hai. | **Fix Now (Before Merge):** `LIQ_VWAP` entry se pehle `remaining_headroom(daily_realized_pnl) >= (opt_risk * qty + 55.0)` gate add karein (Options V4.0 jaisa). |
+| **P1 (Stale Parameter Risk)** | **`LIQ_VWAP` Fixed-Point Sweep Bounds** (`engines/liquidity_vwap/models.py:78-83`) | `sweep_min_points = 15.0` aur `sweep_max_points = 130.0` (`SENSEX`) static constants hain (jabki Equity V2.1 `0.10%–0.60%` dynamic percentage use karta hai). `85,000` SENSEX par `130 pts` sirf **`0.153%`** hai — aaj subah `09:32` ka `PDH` sweep `130.89 pts` overshoot hone ki wajah se sirf `0.89 pts` se expire ho gaya (`MAX_SWEEP_EXCEEDED`). | **Over-Tight Sweep Rejection:** Normal volatility mein valid institutional sweeps `130 pts` (`0.15%`) par reject ho rahe hain. | **Fix Now or Post-Validation:** `SENSEX` ke liye `sweep_max_points` ko `~200–220 pts` (~`0.25%`) ya percentage-scaled (`0.02%` min / `0.25%` max) karna zyada realistic hai. |
+| **P2 (Portfolio Exposure)** | **Cross-Engine SENSEX/NIFTY Overlap** (`morning_launch.py` + `config.py`) | Options Momentum (`09:30–13:30`) aur `LIQ_VWAP` (`09:30–11:30` & `13:30–14:45`) dono ek hi index (`SENSEX`) par independent chalte hain: worst-case combined drawdown **`-₹3,200/day`** (`1200 + 800 + 1200`) hai, aur dono opposite directions (`CE` + `PE`) ek saath hold kar sakte hain. | **Capital & Fee Drag:** Opposite hedging se double brokerage/charges (`₹110+`) lag sakte hain. | **Phase 3 Architectural Item:** Paper validation ke dauran dono ko independent observe karna accha hai taaki strategy-level expectancy alag dikhe; LIVE deployment se pehle Phase 3 shared portfolio risk layer add karenge. |
+| **P2 (Strategy Hygiene)** | **Equity V2.1 `13:15` Entry Cutoff vs. Afternoon Sweeps** (`config.py:50-54`) | Equity V2.1 `10:15–13:15` entry window rakhta hai aur `13:30` par flatten karta hai. Aaj `BAJFINANCE` par 3 `SWEEP_ARMED` setups (`12:03`, `12:21`, `12:39`) `VOLUME_BELOW_1X_SMA20` par expire hue, jo midday low-volume lull ke dauran normal hai. | **Expected Behavior:** Midday volume filter (`>= 1.0x SMA20`) low-conviction sweeps ko filter kar raha hai — isko 5–6 sessions ke data ke baad hi tune karna chahiye. | **Hold (Observe in Validation):** Abhi koi change na karein; 5–6 sessions ke telemetry se win-rate/volume distribution dekhenge. |
+
+---
+
+### 2. Recommended Next Step: 2 Targeted Safety Additions Before Merging to `dev`
+
+Kyunki hum abhi bhi `fix/round7-post-market-ba-fixes` branch par hain (merge se pehle), main strongly recommend karta hoon ki hum **sirf 2 critical safety/blocker items** isi branch mein add karke merge karein:
+
+1. **Fix `screener.py` `OPTIONS_ALLOW_NO_DEPTH_FALLBACK` Consistency:** Taaki subah `09:15 IST` par agar OpenAlgo `BFO` quotes mein L2 depth missing ho, toh `screen_strikes()` `[]` return karke purane `NIFTY01DEC26` fallback par na gire, balki valid `ltp > 0` strikes select kare (aur jab depth available ho toh `<= 0.5%` spread guard enforce kare).
+2. **Add `LIQ_VWAP` Pre-Trade 1R Headroom Guard:** Taaki `LIQ_VWAP` kisi bhi trade mein tab enter na kare jab `planned_1r` (`opt_risk * qty + 55.0`) remaining daily loss headroom (`OPTIONS_DAILY_MAX_LOSS - daily_realized_pnl`) se zyada ho — isse `-₹1,200` daily loss cap breach nahi hoga.
+
+---
+
+### Ready-to-Paste Antigravity Prompt (Final Pre-Merge Polish + Merge to `dev`)
+
+Aap ye prompt Antigravity mein run karke in dono safety guards ko add karwa lein, full `unittest` suite run karwayein, aur seedha `dev` par merge kar dein:
+
+```text
+ROLE: Senior Python Quant Systems Engineer
+REPO: ~/trading-projects/option-trailing-algo
+BRANCH: fix/round7-post-market-ba-fixes
+
+STRICT SAFETY RULES:
+1. Keep OpenAlgo Analyze / Paper Mode ONLY (`analyze_mode: true`). LIVE trading strictly disabled.
+2. Do NOT modify `logs/eod_archive/*`, `backups/*`, or `feature/shadow-observer-p1`.
+
+TASK — FINAL PRE-MERGE BA SAFETY POLISH & MERGE TO `dev`:
+
+1. **Align `screener.py` with `OPTIONS_ALLOW_NO_DEPTH_FALLBACK` (`engines/options_momentum/screener.py`):**
+   - Inspect `screen_strikes` around lines 680-715 where contracts lacking `bid > 0 and ask > 0` are dropped as `NO DEPTH`.
+   - When `OPTIONS_ALLOW_NO_DEPTH_FALLBACK` is `True` (from `config.py`), allow `ltp > 0` contracts without L2 depth to qualify for `all_valid` (tagged `NO_DEPTH_LTP_ONLY`), while still enforcing `spread <= 0.5% * ltp` whenever valid bid/ask depth is present. This prevents falling back to stale `config.CANDIDATE_STRIKES` if BFO depth is absent at 09:15 IST.
+
+2. **Add Pre-Trade 1R Headroom Guard to `LIQ_VWAP` (`engines/liquidity_vwap/engine.py`):**
+   - Before entering a trade (around lines 1620-1705, after computing `opt_risk` and `qty`), check remaining daily loss headroom:
+     `remaining_headroom = abs(self.config.daily_max_loss) + self.daily_realized_pnl` (when `self.daily_realized_pnl <= 0`, or `abs(self.config.daily_max_loss) - abs(min(0.0, self.daily_realized_pnl))`).
+   - Compute `planned_1r_loss = (opt_risk * qty) + 55.0`. If `planned_1r_loss > remaining_headroom`, abort the entry cleanly with a structured telemetry event (`ABORT_INSUFFICIENT_HEADROOM`) so a single SL cannot breach the `-₹1,200` daily loss cap.
+
+3. **Unit Tests & Release Merge:**
+   - Add unit tests for both guards in `tests/test_round7_ba_fixes.py`.
+   - Run `./venv/bin/python -m unittest discover -s tests -q` and confirm 100% pass.
+   - Commit all changes on `fix/round7-post-market-ba-fixes`, checkout `dev`, fast-forward merge `fix/round7-post-market-ba-fixes` into `dev`, re-verify `unittest` on `dev`, verify `SHA256SUMS` (`3/3`, `30/30`, `30/30`), and print the final `dev` commit SHA.
+
+```
+
+Ye run complete hote hi aapka codebase **Round 7 BA Hardened** hokar `dev` par merge ho jayega, aur kal subah **08:55–09:14 IST** pre-market check ke baad hum ek clean **Full Session 1 / 5–6** start kar payenge!
+---
 ## BA review report
 ---
 Ran check file line counts and cross-engine refs
