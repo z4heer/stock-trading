@@ -1,139 +1,46 @@
-Ran check P1 worktree status, branch, and files
-Analyzed config.py:L1-129
-Analyzed models.py:L1-214
-Analyzed metrics.py:L1-98
-Analyzed controller.py:L1-348
-Analyzed reporting.py:L1-139
-Analyzed validator.py:L1-148
-Analyzed validator.py:L390-440
-Analyzed classifier.py:L165-474
-Ran scan P1 codebase for TODOs and test coverage
-Ran verify main dev repo branch and commit intact
-Analyzed test_shadow_observer_p1.py:L580-750
-Analyzed test_shadow_observer_p1.py:L835-992
-Analyzed test_shadow_observer_p1.py:L1-265
-Analyzed storage.py:L1025-1139
-Analyzed __init__.py:L1-24
-Analyzed test_shadow_observer_p1.py:L265-425
-Analyzed test_shadow_observer_p1.py:L426-580
-Ran check bar fixtures and run baseline P1 tests
-Ran check test assertions on atm_strike, dte, and report files
-Edited collectors.py
-Edited collectors.py
-Edited collectors.py
-Edited providers.py
-Edited validator.py
-Edited validator.py
-Edited validator.py
-Created manual_input.py
-Edited reporting.py
-Edited controller.py
-Edited controller.py
-Edited controller.py
-Edited controller.py
-Created test_shadow_observer_p1_nifty_manual.py
-Ran run all P1 and NIFTY manual workflow tests · Exited with code 1
-Analyzed storage.py:L515-552
-Analyzed test_shadow_observer_p1.py:L1035-1098
-Edited test_shadow_observer_p1.py
-Edited test_shadow_observer_p1.py
-Ran verify all P1 and NIFTY manual tests pass
-Ran run full P1 worktree regression suite
-Created SHADOW_OBSERVER_P1_COMPLETION_REPORT.md
-Created SHADOW_OBSERVER_MINIMUM_DATA_CHECKLIST_HINGLISH.md
-Created SHADOW_OBSERVER_MANUAL_DATA_TEMPLATE.md
-Ran smoke test manual CSV CLI and wall-clock rejection · Exited with code 1
-Ran confirm P1 tests pass and check worktree status
-Ran smoke test manual CSV CLI and wall-clock rejection
-Created SHADOW_OBSERVER_VALIDATION_RESULTS.md
-Ran restore test side-effect and confirm final P1 checks
-
-Completed **Shadow Observer P1** on isolated branch `feature/shadow-observer-p1` (`/home/zahsay/trading-projects/option-trailing-algo-p1`, base commit `1b70436`; uncommitted per guardrail; `allow_live_api=False`; `dev` untouched at `8c375b51cf8b0d2649d4368cde1824dc8221dab0`).
+The **8 December 2026 EOD** handoff (`SWINGPILOT_AI_HANDOFF_STATUS.md`) has been reviewed. Below is the updated project status, streamlined summary of Dec 8 outcomes and Round 7 fixes, and the readiness plan for Dec 9.
 
 ---
 
-### 1. Files Inspected
-- Core package: [config.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/config.py), [models.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/models.py), [metrics.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/metrics.py), [providers.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/providers.py), [collectors.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/collectors.py), [validator.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/validator.py), [classifier.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/classifier.py), [reporting.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/reporting.py), [controller.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/controller.py), [storage.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/storage.py)
-- Tests & Docs: [test_shadow_observer_p1.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/tests/test_shadow_observer_p1.py), [SHADOW_OBSERVER_DATA_DICTIONARY.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_DATA_DICTIONARY.md), [SHADOW_OBSERVER_P1_SPEC.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_P1_SPEC.md), [SHADOW_OBSERVER_OPERATING_GUIDE.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_OPERATING_GUIDE.md)
+### 1. Updated Repository & Governance Status
+* **Active Trading Branch (`dev`):** `8c375b51cf8b0d2649d4368cde1824dc8221dab0` (Round 7 Post-Market BA Fixes merged; **102/102 unit tests PASS**).
+* **Isolated Research Branch (`feature/shadow-observer-p1`):** `3504fb80351cb9481beb3a4fe5986f6b4b3edbda` in `~/trading-projects/option-trailing-algo-p1` (**32/32 P1 tests / 128/128 worktree tests PASS**, `allow_live_api=False`, **NOT merged into `dev`**).
+* **Operating Mode & Live Approval:** **Paper / Analyze Mode ONLY** (`analyze_mode: true`). **LIVE real-money trading remains STRICTLY NOT APPROVED**.
+* **Immutable Archives Verified:** Round 6B baseline (`3/3 SHA256 OK`), Dec 7 EOD (`30/30 OK`), and Dec 8 EOD (`30/30 OK`, `COMPLETE`, `VERIFIED_FLAT`).
 
-### 2. Files Modified / Created (`feature/shadow-observer-p1`)
-- **Modified:**
-  - [collectors.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/collectors.py)
-  - [validator.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/validator.py)
-  - [providers.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/providers.py)
-  - [reporting.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/reporting.py)
-  - [controller.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/controller.py)
-  - [test_shadow_observer_p1.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/tests/test_shadow_observer_p1.py) (`_sample_eod`/`_sample_morning` default `dte=None` so DTE auto-derives consistently)
-- **Created:**
-  - [manual_input.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/manual_input.py)
-  - [test_shadow_observer_p1_nifty_manual.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/tests/test_shadow_observer_p1_nifty_manual.py)
-  - [SHADOW_OBSERVER_P1_COMPLETION_REPORT.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_P1_COMPLETION_REPORT.md)
-  - [SHADOW_OBSERVER_MINIMUM_DATA_CHECKLIST_HINGLISH.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_MINIMUM_DATA_CHECKLIST_HINGLISH.md)
-  - [SHADOW_OBSERVER_MANUAL_DATA_TEMPLATE.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_MANUAL_DATA_TEMPLATE.md)
-  - [SHADOW_OBSERVER_VALIDATION_RESULTS.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_VALIDATION_RESULTS.md)
+---
 
-### 3. Implementation Gaps Found
-1. `atm_strike` and `dte` were left `None` when omitted instead of being derived from spot / `expiry_date`.
-2. `validate_intraday_bars` lacked missing-interval detection (`MISSING_BAR_INTERVAL`); `validator.py` did not check `expiry_date` validity, `expiry_date >= trading_date`, `dte >= 0`, or `dte == (expiry_date - trading_date).days`.
-3. No CSV/JSON manual template workflow, CSV-to-fixture importer, `--instrument NIFTY` filter, or non-mutating `--validate-only` CLI check existed.
-4. Trader reports omitted EOD/Morning timestamps, `manual-data-based` / clock-mode provenance (`WALL_CLOCK_IST` vs `TEST_INJECTED`), `[OBSERVED]`/`[CALCULATED]`/`[UNAVAILABLE]` labels, and rule/family tables.
-5. No consolidated 11-case NIFTY-first scenario test matrix existed.
+### 2. Dec 8 Market Session Summary (Pre-Round-7 `f236d35` Runtime)
+* **EOD Archive & Broker Status:** `logs/eod_archive/2026-12-08/` collected at `15:21:28 IST` with `completeness: COMPLETE`, zero warnings, `30/30` files `SHA256 OK`, `broker_status: VERIFIED_FLAT`, and inactive 429 lock.
+* **Engine Outcomes:**
+  1. **Options Momentum V4.0:** `0` trades (`₹0.00`). Hydrated `SENSEX10DEC2684100PE` (`PE` picked on `-0.066%` breadth), but entries were blocked from `09:32–13:30 IST` by `NO_DEPTH` and `midday_reassessment_enabled: false`.
+  2. **Cash Equity Liquidity Sweep V2.1 (`ANALYZE`):** `0` trades (`₹0.00`). Opening Range (`09:15–10:15`) locked for `TECHM`, `TITAN`, `HDFCBANK`, `BAJFINANCE`; `3` brief feed stale/resumed transitions recovered cleanly; clean handover at `13:15:57 IST` (`SESSION_HANDOVER_1315_NO_POSITION`).
+  3. **LIQ_VWAP (`PAPER`):** `1` trade (`T01` `SENSEX10DEC2684300PE` entered `13:35:00 IST` @ `₹260.0`, closed `14:28:48 IST` @ `₹210.55`, `FULL_STOP_LOSS`, net **`-₹1,044.00`** after `₹55.00` charges). Logged `45` false `future_timestamp` `QUOTE_WARN` skips during `T01` management.
+* **Forward-Validation Counting:** Because Round 7 post-market fixes were merged onto `dev` (`8c375b5`) after the Dec 8 session, clean full-session forward validation is required on **`dev @ 8c375b5`** toward the **5–6 eligible session** target (Dec 7 remains excluded as `SESSION 1 — PARTIAL / BASELINE ACTIVATION`).
 
-### 4. Changes Made
-- **Auto-Derivation ([collectors.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/collectors.py)):** Added `derive_atm_strike` (`NIFTY=50`, `SENSEX=100` rounding) and `derive_dte` (`(expiry_date - trading_date).days`), tagged in `raw_metadata["derived_fields"]`.
-- **Fail-Closed Validation ([validator.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/validator.py)):** Added `MISSING_BAR_INTERVAL` gap check in `validate_intraday_bars` and `_validate_expiry_and_dte` across EOD, Morning, and EOD-Morning cross-checks; preserved strict IST freshness checks.
-- **Manual Workflow ([manual_input.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/manual_input.py), [providers.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/providers.py), [controller.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/controller.py)):** Added template creation (`--init-templates`), CSV-to-StaticFixture conversion (`--convert`, preserving blanks as `None` and tagging `"manual-data-based"`), `--instrument {ALL,NIFTY,SENSEX}`, `--validate-only`, and `--format {json,text,both}`.
-- **Trader Reporting ([reporting.py](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/shadow_observer/reporting.py)):** Added full `trader_report` metadata, timestamps, provenance, `[OBSERVED]` / `[CALCULATED]` / `[UNAVAILABLE]` / `[TEST_INJECTED]`, `R1`–`R7` table, `5`-family table, and `format_trader_summary_text()`.
+---
 
-### 5. Minimum Raw Data Required From Trader
-- **Mandatory Core (triggers `2/5` families `EOD_PRICE_VOLATILITY` `R1` + `OPENING_GAP` `R3`):**
-  - **EOD (`15:15–16:00 IST`):** `instrument`, `trading_date`, `source_timestamp_ist`, `index_open`, `index_high`, `index_low`, `index_close`
-  - **Morning (`09:20–09:30 IST`):** `instrument`, `trading_date`, `source_timestamp_ist`, `open_price`, `morning_high`, `morning_low`, `morning_price`
-- **Optional Recommended (unlocks `5/5` families `R1`–`R7`):** EOD & Morning `1m`/`3m` OHLCV bars CSV (or `prior_daily_closes` for EOD), `india_vix` (+ `india_vix_prev_close` EOD), `atm_iv_pct`, `atm_ce_premium`/`atm_pe_premium`, `futures_or_option_volume`, `expiry_date`.
-- **Zero manual math:** All `%`, gaps, RV, ratios, VIX `%`, IV shifts/direction, `atm_strike`, straddle sum/`%`, and `dte` auto-calculate cleanly (details in [SHADOW_OBSERVER_MANUAL_DATA_TEMPLATE.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_MANUAL_DATA_TEMPLATE.md)).
+### 3. Round 7 Post-Market BA Fixes (`dev @ 8c375b5`)
+Six targeted fixes were verified via `tests/test_round7_ba_fixes.py` (`102/102` tests passing):
+1. **LIQ_VWAP Bar-Close Quote Evaluation:** `_manage_open_position()` now passes `eval_dt=now` (`quote_dt`) during 1m bar rollover so `HH:MM:58` WebSocket ticks are not falsely dropped as `future_timestamp(-60s)` `QUOTE_WARN` skips (genuine future ticks `+20s` ahead still fail closed).
+2. **Pre-Trade 1R Headroom Guard:** Computes `planned_1r_loss = (opt_risk * qty) + estimated_charges_per_trade` and blocks entries exceeding `remaining_headroom` with **`ABORT_INSUFFICIENT_HEADROOM`** (capped at `|daily_max_loss|` even when intraday P&L is positive).
+3. **Options Depth Parsing & `NO_DEPTH_LTP_ONLY` Fallback:** Added L2 `bids/asks` and nested `depth.buy/sell` parsing plus bounded `fetch_on_demand_depth()` REST fallback; `OPTIONS_ALLOW_NO_DEPTH_FALLBACK=TRUE` allows `NO_DEPTH_LTP_ONLY` progression when L2 depth is absent while still rejecting wide spreads (`SPREAD_TOO_WIDE`).
+4. **Spot Market-Structure Bias & Midday Reassessment:** Replaced fragile negative-breadth tie-breaking in `SIDEWAYS` regimes with `resolve_market_structure_direction()` (`spot > PDH` → `CE`, `spot < PDL` → `PE`) and enabled `OPTIONS_ENABLE_MIDDAY_REASSESSMENT=TRUE` (`10:00, 10:30, 11:30, 12:30 IST` when flat).
+5. **Structured Options Candidate Telemetry:** Emits `CANDIDATE_EVALUATED` / `CANDIDATE_REJECTED` to `logs/v3_telemetry.jsonl` and tracks `CANDIDATE_REJECTED` in `scripts/eod_collect.py`.
 
-### 6. Exact Manual Collection Steps
-See step-by-step Hinglish trader instructions in [SHADOW_OBSERVER_MINIMUM_DATA_CHECKLIST_HINGLISH.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_MINIMUM_DATA_CHECKLIST_HINGLISH.md) *(with broker/chart UI labels explicitly flagged to confirm on your platform before collecting)*.
+---
 
-### 7. Tests Executed & Results
-- **`tests.test_shadow_observer_p1` + `tests.test_shadow_observer_p1_nifty_manual`:** **`32 / 32 OK`** in `4.572s` (re-verified after final state cleanup).
-- **Full worktree suite (`discover -s tests -q`):** **`128 / 128 OK`** in `11.468s`.
-- **Wall-clock CLI smoke test (`2026-12-08 17:04:59+05:30 IST`):** CSV $\rightarrow$ JSON conversion succeeded (`Source=manual-data-based`), wall-clock execution failed closed as **`STALE_DATA` $\rightarrow$ `INSUFFICIENT DATA`** (`Clock=WALL_CLOCK_IST`, exit `0` / `--validate-only` exit `1`), AST isolation verified zero live-API/trading imports.
-- *(Detailed log in [SHADOW_OBSERVER_VALIDATION_RESULTS.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo-p1/docs/SHADOW_OBSERVER_VALIDATION_RESULTS.md).)*
+### 4. Isolated Shadow Observer P1 (`feature/shadow-observer-p1 @ 3504fb8`)
+* **Offline Capabilities Added:** Pure-stdlib `manual_input.py` (`--init-templates` / `--convert`), `controller.py` flags (`--validate-only`, `--instrument`, `--format`), `evidence_status="LIMITED_EVIDENCE"` with `"LOW"` confidence cap for 2-family (`R1 + R3`) classifications, and `atm_strike`/`dte` auto-derivation + `MISSING_BAR_INTERVAL` checks.
+* **Boundaries:** **`REAL_MARKET_VALIDATION_PENDING`** (Dec 7/8 trading archives omit NIFTY index EOD/Morning bars, India VIX, and ATM IV; awaiting user-supplied real NIFTY CSV/JSON data) and **`PROVISIONAL_REQUIRES_10_SESSION_CALIBRATION`**.
 
-### 8. NIFTY Validation Results (`StaticFixtureProvider`, `TEST_INJECTED` `09:29:00+05:30 IST`)
-- `HIGH` (`HIGH`, 5/5), `NORMAL` (`HIGH`, 5/5), `LOW` (`HIGH`, 5/5), isolated `OPENING_GAP=HIGH` (`NORMAL`, 5/5), missing morning candles (`NORMAL`, 4/5, `R4`/`R5` unavailable), missing daily history (`NORMAL`, 4/5, `R2`/`R5` unavailable), missing VIX (`NORMAL`, 4/5), missing ATM IV (`NORMAL`, 4/5), stale EOD (`STALE_DATA` $\rightarrow$ `INSUFFICIENT DATA`), stale morning (`STALE_DATA` $\rightarrow$ `INSUFFICIENT DATA`), insufficient families (`2/5` when `min_distinct_families=3` $\rightarrow$ `INSUFFICIENT DATA`), missing 3m interval (`MISSING_BAR_INTERVAL` $\rightarrow$ `INSUFFICIENT DATA`), DTE/expiry mismatch (`INSUFFICIENT DATA`) — **all verified PASS**.
+---
 
-### 9. Known Limitations
-- Local Dec 7/Dec 8 archives lack Dec 7 `NIFTY` OHLC and Dec 8 `09:20–09:30 IST` market ticks/VIX/IV; real-market replay requires manual trader export via CSV/JSON.
-- Classification thresholds remain `PROVISIONAL_REQUIRES_10_SESSION_CALIBRATION`; live API polling stays disabled (`allow_live_api=False`).
-- Pre-existing `ShadowStorage._cleanup_orphaned_temps()` runs at initialization outside the lock (`test_24` hit one transient concurrent-startup temp-file `FileNotFoundError` in an earlier run before passing subsequent `32/32` & `128/128` runs).
+### 5. Outstanding Safety Gate & Next Steps (2026-12-09)
+* **Critical Safety Gate:** `BrokerAdapter.place_stoploss_order()` remains an unwired helper; all three engines still rely on software-managed SL monitoring, so **live trading remains prohibited** until broker-side protective SL lifecycle integration is completed and validated.
+* **Tomorrow (2026-12-09) Action Plan:**
+  1. **Pre-Market Readiness Check (`08:55–09:14 IST`, no launch without explicit Owner approval):** Confirm `dev @ 8c375b5` (`102/102` baseline), `analyze_mode: true`, Fyers token auth, WebSocket health, `VERIFIED_FLAT` broker state, inactive REST 429 lock, `SHA256SUMS` (`3/3`, `30/30`, `30/30`), and zero duplicate processes.
+  2. **Forward Validation on `dev @ 8c375b5`:** Once explicitly authorized to launch, verify Round 7 fixes in live Paper/Analyze hours (`NO_DEPTH_LTP_ONLY` fallback, spot-MSS bias + midday reassessment, candidate rejection telemetry, zero false LIQ_VWAP `future_timestamp` warns, and `ABORT_INSUFFICIENT_HEADROOM`).
+  3. **P1 Offline Replay (Post-Market / Optional):** Whenever real NIFTY EOD + morning (`09:20–09:30 IST`) data is supplied, run offline `manual_input` + `controller --validate-only` in an isolated `--data-root` toward the 10-session calibration plan.
 
-### 10. Exact Commands to Run the Workflow
-
-```bash
-cd /home/zahsay/trading-projects/option-trailing-algo-p1
-
-# 1. Create blank CSV/JSON manual templates
-../option-trailing-algo/venv/bin/python -m shadow_observer.manual_input \
-  --init-templates --out-dir /tmp/shadow_manual_tpl \
-  --instrument NIFTY --eod-date 2026-12-07 --morning-date 2026-12-08
-
-# 2. Convert trader-filled CSVs (+ optional bars CSVs) into static fixtures
-../option-trailing-algo/venv/bin/python -m shadow_observer.manual_input \
-  --convert --fixture-dir /tmp/shadow_manual_fixtures \
-  --eod-csv /tmp/eod_input.csv --morning-csv /tmp/morn_input.csv \
-  --eod-bars-csv /tmp/eod_bars.csv --morning-bars-csv /tmp/morn_bars.csv
-
-# 3. Validate fixtures cleanly (read-only; wall-clock IST)
-../option-trailing-algo/venv/bin/python -m shadow_observer.controller \
-  --fixture-dir /tmp/shadow_manual_fixtures \
-  --eod-date 2026-12-07 --morning-date 2026-12-08 \
-  --instrument NIFTY --validate-only --data-root /tmp/shadow_p1_val
-
-# 4. Run full Shadow Observer offline evaluation + readable trader report
-../option-trailing-algo/venv/bin/python -m shadow_observer.controller \
-  --fixture-dir /tmp/shadow_manual_fixtures \
-  --eod-date 2026-12-07 --morning-date 2026-12-08 \
-  --instrument NIFTY --format both --data-root /tmp/shadow_p1_out
-```
+📋 Would you like me to draft an updated **Dec 9 Pre-Market & Full-Session AI Prompt** reflecting `dev @ 8c375b5` and the new Round 7 telemetry checks?
