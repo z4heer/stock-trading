@@ -1,3 +1,59 @@
+## 1
+Analyzed DAILY_OPERATIONS_GUIDE_HINGLISH.md:L201-300
+Ran check tmux sessions, OpenAlgo, and archives
+
+Checking `tmux`, OpenAlgo gateway status, and the `2026-12-08` EOD archive directory.
+
+Ran verify Dec 8 SHA256SUMS, CSVs, and processes
+Ran check telemetry tails, processes, and artifacts
+Ran check remaining processes and paper CSV
+Analyzed EOD_AI_REPORT_GENERATION_PROMPT.md:L1-55
+Analyzed equity.txt:L1-34
+Analyzed liq_vwap.txt:L1-34
+Analyzed equity_sweep_state.json:L1-90
+Analyzed options_momentum_state.json:L1-17
+Analyzed safety_events.txt:L81-219
+Analyzed options.txt:L81-83
+
+Completed the **2026-12-08 EOD Checklist** verification against [DAILY_OPERATIONS_GUIDE_HINGLISH.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/DAILY_OPERATIONS_GUIDE_HINGLISH.md#L226-L300).
+
+> [!NOTE]
+> Did **not** re-run `./collect_eod.sh` now because `openalgo` and `algo_sess0` are already stopped (`OpenAlgo: DOWN`, `tmux: [none]`) — re-running `./collect_eod.sh` offline would create a duplicate `NOT_VERIFIED` archive. All checks below were run against the existing **`2026-12-08T15:21:28 IST`** archive and current runtime logs/processes.
+
+---
+
+### EOD Checklist Results (`2026-12-08`)
+
+| Checklist Item | Status | Verified Evidence |
+|---|---|---|
+| **1. EOD Collection Timing & Completeness** | **PASS (with Stage-1 timing note)** | [manifest.json](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/manifest.json) collected `2026-12-08T15:21:28.837268+05:30` (`completeness: "COMPLETE"`, `warnings: []`). Confirmed no telemetry events occurred after `15:15:00 IST`, though a second post-`15:40` close `./collect_eod.sh` run was not performed before `openalgo`/`algo_sess0` shutdown. |
+| **2. Archive Checksum Verification (`SHA256SUMS`)** | **PASS (`30/30 OK`)** | All `30` files in `logs/eod_archive/2026-12-08/SHA256SUMS` passed `sha256sum -c SHA256SUMS` cleanly (`OK`). *(Round 6B `3/3 OK` & Dec 7 `30/30 OK` also verified earlier today.)* |
+| **3. Broker Flatness & Analyze Mode** | **PASS (`VERIFIED_FLAT`)** | [broker_snapshot.json](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/broker_snapshot.json): `broker_status: "VERIFIED_FLAT"`, `analyze_mode: true`, `open_positions: []`, `open_orders: []`, `total_orders_count: 0`, `rate_limit_lock_before.active: false` (`logs/rest_rate_limit_lock.json` is expired from `2026-12-07T13:45:55+05:30`). |
+| **4. Runtime State & Process Cleanup** | **PASS** | `tmux: [none]`, `OPENALGO_HTTP:000`, `./status.sh`: `OpenAlgo: DOWN`, zero running `openalgo`/`app.py`/`morning_launch`/`live_runner`/`options_momentum`/`equity_intraday` processes. Disk states cleanly halted: [options_momentum_state.json](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/runtime_states/options_momentum_state.json) (`IDLE`), [equity_sweep_state.json](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/runtime_states/equity_sweep_state.json) (`SESSION_HANDOVER`), [liquidity_vwap_state.json](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/runtime_states/liquidity_vwap_state.json) (`DAILY_HALT`, `active_position: null`). |
+| **5. Engine-Wise Telemetry & CSV Reconciliation** | **PASS (Reconciled)** | See engine breakdown below; `v3_paper_trades_log.csv` (`0` Dec 8 rows), `equity_paper_trades_log.csv` (`0` Dec 8 rows), `paper_trades_log.csv` (`0` Dec 8 rows). |
+| **6. Formal 4-Report AI EOD Audit (`EOD_AI_REPORT_GENERATION_PROMPT.md`)** | **PENDING** | No standalone 4-report EOD validation file generated yet in `logs/` or artifacts (only the consolidated handoff report [NOTEBOOKLM_HANDOFF_2026-12-08.md](file:///C:/Users/HP/.gemini/antigravity/brain/28ea12e3-4fd9-411f-9b84-52e5c3c813ad/NOTEBOOKLM_HANDOFF_2026-12-08.md) was created). |
+
+---
+
+### Engine-Wise Verification (`2026-12-08` Session Summary)
+
+1. **Options Momentum V4.0 (`PAPER`):**
+   - `0` executed trades (`₹0.00`); hydrated `SENSEX10DEC2684100PE` (`BFO`, qty `20`, `midday_reassessment_enabled: false`).
+   - Telemetry ([v3_telemetry_2026-12-08.jsonl](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/telemetry/v3_telemetry_2026-12-08.jsonl)): `2` events (`SESSION_INIT` at `09:32:47`, `SESSION_END` at `13:30:01`). Console bars showed `NO_DEPTH` blocks across `09:32–13:30 IST` (`[WINDOW CLOSED]` cleanly at line 82 of [options.txt](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/tmux/options.txt)). *(Resolved post-market in Round 7 `8c375b5`.)*
+2. **Cash Equity Liquidity Sweep V2.1 (`ANALYZE`):**
+   - `0` executed trades (`₹0.00`); `or_locked: true` (`20` bars) across `TECHM`, `TITAN`, `HDFCBANK`, `BAJFINANCE`.
+   - Telemetry ([equity_sweep_telemetry_2026-12-08.jsonl](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/telemetry/equity_sweep_telemetry_2026-12-08.jsonl)): `18` events (`1` `PRE_MARKET_INITIALIZED`, `2` `OUTAGE_RECONCILED_OK`, `8` `MSS_INVALIDATED`, `3` `SWEEP_ARMED`, `3` `RECLAIM_WINDOW_EXPIRED` due to `VOLUME_BELOW_1X_SMA20`, `1` `SESSION_HANDOVER_1315_NO_POSITION`). `3` transient `FEED_STALE -> FEED_RESUMED` transitions recovered cleanly ([equity.txt](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/tmux/equity.txt)).
+3. **Liquidity Sweep + VWAP (`PAPER`):**
+   - `1` executed trade (`T01` `SENSEX10DEC2684300PE`, `13:35:00 -> 14:28:48 IST`, entry `260.0`, exit `210.55`, `qty: 20`, `FULL_STOP_LOSS`, net **`-₹1,044.00`** after `₹55.00` charges; `mfe_r: 0.132`, `mae_r: -1.014`).
+   - Telemetry ([liquidity_vwap_telemetry_2026-12-08.jsonl](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/telemetry/liquidity_vwap_telemetry_2026-12-08.jsonl)): `59` events (`1` `PRE_MARKET_SET`, `3` `SWEEP_DETECTED`, `2` `SWEEP_EXPIRED`, `2` `MSS_LEVELS_PRUNED`, `1` `ENTRY_FILLED`, `47` `QUOTE_WARN` — `45` `future_timestamp` + `2` `stale_timestamp`, `1` `INDEX_PROTECTION_UNAVAILABLE`, `1` `POSITION_CLOSED`, `1` `DAILY_HALT` at `15:15:00`). *(False `future_timestamp` cause fixed post-market in Round 7 `8c375b5`.)*
+4. **OpenAlgo / Broker Diagnostics (`safety_events.txt`):**
+   - [safety_events.txt](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/eod_archive/2026-12-08/safety_events.txt) shows `7` transient Fyers `429` depth warnings inside `openalgo` auto-retried in `1.0s` (without triggering `logs/rest_rate_limit_lock.json`) and brief Fyers WS drops (`11:24`, `13:40`, `14:24`, `14:28`) that reconnected cleanly.
+
+---
+
+### Next Step Option
+- If you want item #6 completed as well, ask and I can generate the full 4-report EOD Validation Artifact from [EOD_AI_REPORT_GENERATION_PROMPT.md](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/docs/EOD_AI_REPORT_GENERATION_PROMPT.md) and [today_eod_raw.txt](file:////wsl.localhost/Ubuntu/home/zahsay/trading-projects/option-trailing-algo/logs/today_eod_raw.txt) with the formal `PASS / FAIL / INCOMPLETE` breakdown. Otherwise, tomorrow's `2026-12-09 08:57 IST` pre-market readiness timer (`task-2009`) remains active.
+---
 The **8 December 2026 EOD** handoff (`SWINGPILOT_AI_HANDOFF_STATUS.md`) has been reviewed. Below is the updated project status, streamlined summary of Dec 8 outcomes and Round 7 fixes, and the readiness plan for Dec 9.
 
 ---
