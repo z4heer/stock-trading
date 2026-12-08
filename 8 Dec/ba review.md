@@ -1,3 +1,47 @@
+## Summary
+Aaj ke post-market **BA Gap & Logic Flaw Review** mein total **6 key issues** identify aur fix hokar `dev` (`8c375b51`) par merge ho chuke hain:
+
+1. **`LIQ_VWAP` Bar-Close Timestamp Bug (P0):**
+* **Issue:** `_manage_open_position` 1m candle-open timestamp ko current time maan kar check kar raha tha, jisse 45 baar false `future_timestamp(-60s)` `QUOTE_WARN` aaya aur 52 minute tak 1m bar-close SL evaluations skip hue.
+
+
+* **Fix:** Ab proper bar-close evaluation timestamp (`eval_dt`) pass hota hai, taaki valid bar-close quotes skip na hon.
+
+
+2. **Options Momentum `NO_DEPTH` Blocker (P0):**
+* **Issue:** BFO WS quotes mein L2 bid/ask depth na hone par 100% bars (`67/67`) `Spr:NO_DEPTH` par reject ho rahe the.
+
+
+* **Fix:** Nested depth parsing fix ki gayi aur `OPTIONS_ALLOW_NO_DEPTH_FALLBACK=True` add kiya gaya, taaki LTP-only feeds (`NO_DEPTH_LTP_ONLY`) par valid setups trade ho sakein (jabki real depth hone par `0.5%` spread guard abhi bhi active hai).
+
+
+3. **Options Screener vs. Runtime Asymmetry (P0):**
+* **Issue:** Runtime mein `NO_DEPTH` fallback allow tha, par subah `screen_strikes()` `NO DEPTH` contracts ko drop karke purane hardcoded `NIFTY01DEC26` fallback par gir sakta tha.
+* **Fix:** `screener.py` ko bhi `OPTIONS_ALLOW_NO_DEPTH_FALLBACK` ke saath align kar diya gaya.
+
+
+4. **Options Single-Side `PE` Lock & Disabled Reassessment (P1):**
+* **Issue:** Subah Sensex-30 breadth ke minor `-0.066%` (`SIDEWAYS`) noise par poore din ke liye `PE`-only lock lag gaya aur midday reassessment band tha.
+
+
+* **Fix:** `SIDEWAYS` regime mein `PDH`/`PDL`/prior-close aur intraday 3m trend scoring (`resolve_market_structure_direction`) add ki gayi, aur flat-position midday CE↔PE reassessment (`10:00`, `10:30`, `11:30`, `12:30` IST) enable kiya gaya.
+
+
+5. **`LIQ_VWAP` Missing Pre-Trade 1R Headroom Guard (P1):**
+* **Issue:** Pehle loss ke baad naya trade `-₹1,200` daily loss cap overshoot kar sakta tha.
+* **Fix:** Entry se pehle `planned_1r_loss <= remaining_headroom` check (`ABORT_INSUFFICIENT_HEADROOM`) add kar diya gaya.
+
+
+6. **Options Structured Candidate Telemetry (P2):**
+* **Issue:** Options ke rejected setups sirf console mein print hote the, `v3_telemetry.jsonl` mein record nahi hote the.
+
+
+* **Fix:** Ab `CANDIDATE_EVALUATED` aur `CANDIDATE_REJECTED` structured JSONL events EOD audit ke liye log hote hain.
+
+
+
+*(Note: `LIQ_VWAP` ke static sweep points (`15–130` SENSEX) aur cross-engine `-₹3,200` combined cap ko abhi validation observation ke liye unchanged rakha gaya hai.)*
+---
 ## BA Gap Analysis
 Yeh deep-dive code audit kaafi valuable raha — isne **3 critical business/engineering gaps** aur **2 secondary structural flaws** pakde hain jo abhi ke Round 7 changes mein partially covered hain ya ek chhote contradiction mein phans sakte hain.
 
