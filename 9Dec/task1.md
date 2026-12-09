@@ -1,3 +1,19 @@
+## 2
+Ran verify live engine startup and panes
+
+All 3 engines launched cleanly and verified streaming (`2026-12-09 09:17:41 IST`):
+
+- **System & `tmux` Status:** `OpenAlgo: UP(200) | tmux: [algo_sess0:0:options,algo_sess0:1:equity,algo_sess0:2:liq_vwap,openalgo:0:bash]`
+- **Options Momentum V4.0 (`options`):**
+  - Loaded `NIFTY (NFO, Qty: 65)` with live strikes `['NIFTY15DEC2626300CE', 'NIFTY15DEC2626350CE', 'NIFTY15DEC2626400CE', 'NIFTY15DEC2626450CE']`.
+  - Round 7 `NO_DEPTH(LTP)` progression active cleanly without blocking ticks; already executed clean `[OTM ROTATE UP]` from `26300CE` (`₹85.20 > ₹84.62`) to `NIFTY15DEC2626350CE` (`@ ₹70.90`, `149` `3m` candles hydrated in `0.21s`). Currently `0T ₹0.00 (state: PRE_MARKET_INIT)`.
+- **Cash Equity V2.1 (`equity`, `ANALYZE`):**
+  - Watchlist `['BAJFINANCE', 'TECHM', 'ICICIBANK', 'HDFCBANK']`; all 4 recovered cleanly to `FEED_LIVE` and are observing `OR [09:15-10:15]` (`0T ₹0.00, state: STRUCTURE_OBSERVE`).
+- **`LIQ_VWAP` (`liq_vwap`, `PAPER`):**
+  - Safely ignored stale prior-date state and started fresh on `NIFTY (NFO) | Expiry: 15DEC26 (6 DTE) | 1 Lot = 65` (`PDH: 26142.05 | PDL: 25873.95`), streaming cleanly in `OPENING_COOLDOWN` (`[09:17:41] NIFTY 25957.35 | Levels 2`).
+
+Everything is green in Paper/Analyze Mode with zero `429` locks or errors. Let me know whenever you want a mid-day check or post-close (`15:20` / `15:40+ IST`) two-stage EOD audit!
+---
 Analyzed daily_targets.json:L1-60
 Ran check Analyze Mode, positions, and orders
 
