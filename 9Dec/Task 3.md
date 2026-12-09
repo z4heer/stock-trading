@@ -1,3 +1,93 @@
+##
+Yeh teeno exact lines update karni hain — har ek sirf 1–2 lines ka clean change hai:
+
+### 1. `tests/test_equity_sweep_v2.py` — Line 581 (`13:30` -> `15:10`)
+
+**Old:**
+
+```python
+            # 13:30 IST hard flatten triggers SESSION_HANDOVER
+            b.quotes["RELIANCE"]["ltp"] = 992.0
+            eng.last_quotes["RELIANCE"] = b.quotes["RELIANCE"]
+            stopped = eng.check_session_handover(_ts(13, 30))
+
+```
+
+**New:**
+
+```python
+            # 15:10 IST hard flatten triggers SESSION_HANDOVER
+            b.quotes["RELIANCE"]["ltp"] = 992.0
+            eng.last_quotes["RELIANCE"] = b.quotes["RELIANCE"]
+            stopped = eng.check_session_handover(_ts(15, 10))
+
+```
+
+---
+
+### 2. `tests/test_equity_sweep_v2.py` — Line 807 (`STRUCTURE_OBSERVE` -> `HUNTING_SETUP`, kyunki `09:58 IST` ab `09:30` entry window ke andar hai)
+
+**Old:**
+
+```python
+            ok = eng.initialize_session(
+                pdh_pdl_override={"RELIANCE": {"pdh": 1030.0, "pdl": 1000.0}},
+                now_dt=_ts(9, 58),
+                hydrate_history=False,
+            )
+            self.assertIs(ok, True)
+            self.assertEqual(eng.phase, EnginePhase.STRUCTURE_OBSERVE)
+
+```
+
+**New:**
+
+```python
+            ok = eng.initialize_session(
+                pdh_pdl_override={"RELIANCE": {"pdh": 1030.0, "pdl": 1000.0}},
+                now_dt=_ts(9, 58),
+                hydrate_history=False,
+            )
+            self.assertIs(ok, True)
+            self.assertEqual(eng.phase, EnginePhase.HUNTING_SETUP)
+
+```
+
+---
+
+### 3. `tests/test_internet_outage_recovery.py` — Lines 656 & 661 (`13:30` / `13:32` -> `15:10` / `15:12`)
+
+**Old:**
+
+```python
+            handover_done = eq.check_session_handover(datetime.datetime(2026, 12, 6, 13, 30, 5, tzinfo=IST))
+            self.assertFalse(handover_done)
+            self.assertIsNotNone(eq.active_position)
+
+            # Once internet returns at 13:32 (2m later), handover verifies exit & flattens cleanly
+            rb.internet_up = True
+            handover_done = eq.check_session_handover(datetime.datetime(2026, 12, 6, 13, 32, 0, tzinfo=IST))
+
+```
+
+**New:**
+
+```python
+            handover_done = eq.check_session_handover(datetime.datetime(2026, 12, 6, 15, 10, 5, tzinfo=IST))
+            self.assertFalse(handover_done)
+            self.assertIsNotNone(eq.active_position)
+
+            # Once internet returns at 15:12 (2m later), handover verifies exit & flattens cleanly
+            rb.internet_up = True
+            handover_done = eq.check_session_handover(datetime.datetime(2026, 12, 6, 15, 12, 0, tzinfo=IST))
+
+```
+
+---
+
+In teeno edits ke baad `python3 -m unittest discover -s tests -p "test_*.py" -q` run karke confirm kar dein ki **`Ran 102 tests ... OK`** aa gaya hai!
+
+--
 Yeh output bilkul exact picture de raha hai — 102 mein se sirf 4 unit tests fail hue hain, aur chaaro failures ka exact root cause `EQUITY_WINDOW_END` (`13:15` -> `14:45`) aur `EQUITY_WINDOW_START` (`10:15` -> `09:30`) ke alignment se juda hai.
 
 Neeche dono deliverables (**Part 1: Uniform Session Window Remaining Fixes** aur **Part 2: Complete `tools/manual_copilot.py` Script**) exact file/line references ke saath ready hain.
