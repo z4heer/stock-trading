@@ -1,3 +1,65 @@
+## 2
+Haan, bilkul—post-trade hours (`15:30+ IST`) mein implement karne ke liye yeh dono features `tools/chain_snapshot.py` mein bahut cleanly add ho sakte hain!
+
+Yahan in dono extensions ka exact logic aur edge-case handling design hai:
+
+---
+
+### 1. Feature A: Target Premium / Capital Lookup (`--target-capital 6000` ya `--target-ltp 300`)
+
+Jab aapko ek specific lot budget (jaise `₹6,000`) ya target option price ke paas wali CE aur PE strikes dhundhni hon:
+
+* **Per-Unit Price Conversion:**
+* Agar aap total lot budget dete hain (`--target-capital 6000`), toh tool lot size se divide karke target option price nikalega:
+* `SENSEX` (1 lot = `20`): `₹6,000 / 20 = ₹300.00` target LTP
+* `NIFTY` (1 lot = `65` / active configured lot size): `₹6,000 / lot_size` target LTP
+
+
+* Agar aap direct per-unit LTP dete hain (`--target-ltp 300`), toh directly `₹300.00` target banega.
+
+
+* **Best Match Selection (CE & PE Alag-Alag):**
+* Fetched strike chain mein se CE side par woh strike chuni jayegi jiska `CE LTP` target ke sabse kareeb hai (`min(|CE_LTP - target|)`), aur PE side par woh strike jiska `PE LTP` target ke sabse kareeb hai.
+* Output mein aapko exact match strike ke saath **Actual LTP**, **Lot Cost (`LTP × Lot Size`)**, **Difference (`±₹`)**, aur **Day Low** dikhega (taaki aap `<= ₹6,000` cap ya nearest match turant dekh sakein).
+
+
+
+---
+
+### 2. Feature B: Target Day Low Lookup (`--target-daylow 65`)
+
+Jab aapko kisi specific intraday low level (jaise `Day Low ≈ ₹65`) ke paas trade hui CE aur PE strikes dhundhni hon:
+
+* **Search Window Expansion (Important Technical Detail):**
+* Normally `11 rows` (`ATM ± 5`) ke andar ATM premiums (`₹200–₹400`) hote hain, jabki `₹65` ka Day Low aksar **deep OTM** (`ATM ± 8` se `ATM ± 15` strikes door) milta hai!
+* Isliye jab `--target-daylow` ya `--target-capital` flag use ho, toh tool automatically wider scan grid (jaise `ATM ± 15 strikes`, i.e., `31 CE + 31 PE = 62 symbols`) ko **ek hi batched `multiquotes` call** mein fetch karega—is se REST rate limit (HTTP 429) safe rahega aur deep OTM strikes bhi miss nahi hongi.
+
+
+* **Matching Logic:**
+* Sirf valid non-zero `day_low > 0` wali strikes ko consider karega (`0` ya `N/A` ko ignore karega).
+* CE aur PE dono sides ke liye nearest `Day Low` match (`min(|DayLow - 65|)`) aur optional `--max-daylow` / `--tolerance` filter ke saath output dega.
+
+
+
+---
+
+### 3. Unified CLI Modes (`tools/chain_snapshot.py`)
+
+Ek hi script mein teen clean modes honge:
+
+1. **Default Chain Mode (`11 rows`):** `Strike | CE LTP | CE Day Low | PE LTP | PE Day Low` (with `--tsv` support).
+2. **Budget / LTP Finder Mode:** `--target-capital 6000` (ya `--target-ltp 300`) → nearest CE & PE strikes + lot cost + day low.
+3. **Day Low Finder Mode:** `--target-daylow 65` → nearest CE & PE strikes jinka session Day Low `₹65` ke paas hai + current LTP.
+
+---
+
+### 2 Quick Questions to Lock Before Coding (Post-Market)
+
+1. **Budget Cap Rule:** `--target-capital 6000` mein kya aap **strictly `<= ₹6,000` (under-budget)** strike prefer karenge ya **nearest (`±` closest)** strike (bhale `₹6,080` ho)?
+2. **Lot Size Source:** `NIFTY` aur `SENSEX` ka lot size `logs/active_options_config.json` / broker master se auto-read rakhein (with `--lot-size` manual override)?
+
+Aap yeh 2 points confirm kar dein, toh post-market (`15:40+ IST` EOD validation ke baad) main complete `tools/chain_snapshot.py` ready kar dunga!
+---
 Teeno requirements lock ho gayi hain. Yahan is new read-only CLI utility (`tools/chain_snapshot.py`) ka final design summary aur exact behavior hai:
 
 ### Final Tool Specification Summary (`tools/chain_snapshot.py`)
