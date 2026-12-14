@@ -1,5 +1,59 @@
-Session 4 (`2026-12-14`) ka live telemetry capture clear hai. Teeno engines (`options`, `equity`, `liq_vwap`) running hain, par startup ke dauran ek startup HTTP 429 burst hua tha jise aapke rate-limit guardrails ne gracefully absorb kar liya hai.
+## 1
+Haan, **Fyers engine ko extra REST load diye bina** aap bilkul manual trade ke liye stock options dekh aur trade kar sakte hain — iske **2 safe tarike** hain (ek zero-REST broker/chart route, aur ek ultra-lightweight OpenAlgo route):
 
+---
+
+### Option 1: Zero-REST Route (100% Fyers Quota Safe — Best During `algo_sess0`)
+
+Kyunki `algo_sess0` abhi OpenAlgo/Fyers REST + WebSocket share kar raha hai, **0 REST calls** ke saath aap seedha apne **broker terminal (Sahi / Zerodha Kite / Fyers Web)** par yeh workflow chala sakte hain:
+
+1. **Top Intraday Movers Check (Broker Marketwatch / NSE Movers):**
+* Liquid SENSEX-30 / NIFTY-50 stocks (`RELIANCE`, `INFY`, `TCS`, `HDFCBANK`, `ICICIBANK`, `SBIN`, `AXISBANK`, `BAJFINANCE`, `BHARTIARTL`, `LT`, `NTPC`, `SUNPHARMA`) mein dekhein kaunsa stock aaj **> 1.2%–1.5% directional move** + **Session VWAP ke ek side (`9 EMA > 21 EMA` ya `< 21 EMA`)** par clean trend kar raha hai.
+
+
+2. **Broker Option Chain par `<= ₹6K – ₹10K` Filter (`29 DEC 2026` Monthly Expiry, 15 DTE):**
+* Jo stock move kar raha hai, uski **December monthly expiry (`29DEC26`, 15 DTE — physical settlement window se kaafi door)** ka option chain kholein.
+* **ATM ya 1–2 step OTM** strike dekhein jahan **`LTP × Lot_Size`** aapke **`₹5,000 – ₹10,000`** budget ke andar aaye aur **bid-ask spread tight (`<= ₹0.50–₹1.50`)** + decent volume ho.
+
+
+3. **3m Chart par Entry Setup (`Pullback-Rejection Continuation`):**
+* Selected stock option ke `3m` chart par **Session VWAP + 9 EMA + 21 EMA** lagayein.
+* Jab `Close > VWAP` aur `9 EMA > 21 EMA` ke saath `9/21 EMA` pullback se bullish rejection candle volume ke saath close ho, tab entry lein (aur `Swing Low / 21 EMA` par SL + `+2R` par `+1R` SL lock).
+
+
+
+---
+
+### Option 2: Single Ultra-Light OpenAlgo Call (Only 1–2 Calls, Zero 429 Risk)
+
+Ab startup ka `60s` 429 cooldown clear ho chuka hai aur `algo_sess0` ab passive WebSocket ticks par chal raha hai (REST quota ab idle hai). Agar aap OpenAlgo ke through hi check karna chahte hain, toh **15 stocks scan mat kijiye** — pehle broker/watchlist se **sirf 1 trending stock** chuniye aur uske **sirf 3–4 ATM/OTM strikes (`1` single `multiquotes` call)** check kijiye:
+
+```bash
+# Example: Agar aapne watchlist mein dekha ki INFY ya SBIN trend kar raha hai,
+# toh sirf us ek stock ke 3-4 strikes ek hi batch mein check karein:
+python3 -c "
+from broker_adapter import BrokerAdapter
+b = BrokerAdapter()
+print(b.get_multiquotes([
+    {'exchange': 'NSE', 'symbol': 'INFY'},
+    {'exchange': 'NSE', 'symbol': 'SBIN'},
+    {'exchange': 'NSE', 'symbol': 'HDFCBANK'},
+    {'exchange': 'NSE', 'symbol': 'RELIANCE'},
+]))
+"
+
+```
+
+---
+
+### Important Check Before Selecting Any Stock Option Today (`2026-12-14`)
+
+* **Expiry Selection:** Sirf **December Monthly Expiry (`29DEC26`, 15 DTE)** hi chuniye — January (`27JAN27`) contracts illiquid honge.
+* **Liquidity & Spread Guard:** Stock options mein kabhi bhi wide bid-ask spread (`> 2.5%` gap between Bid & Ask) wali strike mat lijiye, bhale hi woh `₹6,000` mein fit ho rahi ho.
+* **Index Option Alternative:** Kyunki aaj Monday (`2026-12-14`) hai, `NIFTY` (`15DEC26` — **1 DTE**, kal expiry) aur `SENSEX` (`17DEC26` — **3 DTE**) dono active hain (`DTE != 0`). Agar `INDIAVIX <= 16` hai toh `NIFTY` (`1 DTE`) ke ATM/near-OTM premiums bhi kaafi affordable (`₹5K–₹9K` per lot) aur stock options ke muqable **much tighter bid-ask spread** ke saath mil sakte hain!
+
+Agar aap kisi specific stock (e.g. `INFY`, `SBIN`, `HDFCBANK`, `RELIANCE`, ya `NIFTY`) ka naam batayein jo abhi aapke chart par trend kar raha hai, toh hum uske exact `3m` setup aur `SL / +1R / +2R` numbers check kar sakte hain!
+---
 ### 1. Engine-by-Engine Health Diagnosis
 
 | Window / Engine | Current State | Startup Behavior & Observation | Action Needed Now? |
