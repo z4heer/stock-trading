@@ -1,7 +1,3 @@
-Abhi tak separate Cheat Sheet ready nahi hua tha—neeche **SwingPilot V3.0** ka compact **Trader + Developer Cheat Sheet** aur **1-Round Live Testing Checklist** ek hi jagah ready hai. Abhi `10:28 AM IST` ho raha hai, jo live verification ke liye accha time hai (11:30 AM prime window se pehle).
-
----
-
 ### 1. SwingPilot V3.0 — Trader's Cheat Sheet (Live Decision Rules)
 
 | Check | Green (Proceed) | Amber / Red (Wait or Skip) |
