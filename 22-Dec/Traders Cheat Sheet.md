@@ -217,3 +217,118 @@ ENABLE_LIQUIDITY_VWAP_ENGINE=TRUE ./venv/bin/python morning_launch.py
 ps aux | grep -E "runner.py|uvicorn|openalgo|ng serve" | grep -v grep
 
 ```
+---
+Here is your updated, consolidated **`tmux` Command Reference** — tailored specifically to your `SwingPilot` / `option-trailing-algo` sessions (`openalgo`, `algo_sess0`, and the new `ppa_shadow` runner). You can drop this directly into the runbook as **Section 8: `tmux` Session Management**.
+
+---
+
+## 8. `tmux` Session Management (Start, Attach, Monitor, Kill)
+
+### 8.1 Quick Overview of Sessions
+
+| Session Name | Purpose |
+| --- | --- |
+| **`openalgo`** | OpenAlgo server (`openalgo:0` pane — also where `429` rate-limit hits are monitored) |
+| **`algo_sess0`** | Legacy/auto-launch session created by `morning_launch.py` (currently skipped while all 3 `ENABLE_*=FALSE`) |
+| **`ppa_shadow`** | Dedicated detached session for the new **PPA P1 Shadow Runner** (`runner.py`) |
+
+---
+
+### 8.2 Start Sessions (Detached in Background)
+
+```bash
+# 1. Start PPA P1 SHADOW runner in its own detached tmux session
+cd ~/trading-projects/option-trailing-algo
+tmux new-session -d -s ppa_shadow -n runner \
+  './venv/bin/python engines/premium_price_action/runner.py --interval-sec 5'
+
+# 2. (Optional) Start a separate live telemetry watcher window inside ppa_shadow
+tmux new-window -t ppa_shadow -n telemetry \
+  'tail -f logs/ppa_telemetry.jsonl'
+
+# 3. Start OpenAlgo (if not already running) in detached session
+tmux new-session -d -s openalgo -n server \
+  'cd ~/trading-projects/openalgo && ./venv/bin/python app.py'
+
+# 4. (Optional) Launch legacy engines via morning_launch.py (creates algo_sess0)
+#    Only when you re-enable one or more ENABLE_* flags
+./venv/bin/python morning_launch.py
+
+```
+
+---
+
+### 8.3 List, Attach & Detach
+
+```bash
+# List all active tmux sessions
+tmux ls
+
+# List windows inside a specific session
+tmux list-windows -t ppa_shadow
+tmux list-windows -t algo_sess0 2>/dev/null || true
+
+# Attach to a session to watch it live
+tmux attach -t ppa_shadow
+tmux attach -t openalgo
+
+# Switch between windows while attached (keyboard shortcuts):
+#   Ctrl+b  then  n    -> Next window
+#   Ctrl+b  then  p    -> Previous window
+#   Ctrl+b  then  0/1  -> Jump to window 0 or 1
+#   Ctrl+b  then  w    -> Interactive window list
+
+# Detach safely WITHOUT stopping the running process (keyboard shortcut):
+#   Ctrl+b  then  d
+
+```
+
+---
+
+### 8.4 Peek Logs Without Attaching
+
+```bash
+# Print last 50 lines from PPA runner pane
+tmux capture-pane -t ppa_shadow:runner -p -S -50
+
+# Count HTTP 429 rate-limit hits in OpenAlgo pane (last 500 lines)
+tmux capture-pane -t openalgo:0 -p -S -500 | grep -c "429" || true
+
+# View the last 20 lines of OpenAlgo output
+tmux capture-pane -t openalgo:0 -p -S -20
+
+```
+
+---
+
+### 8.5 Stop / Restart / Kill Sessions
+
+```bash
+# Graceful stop: send Ctrl+C to a running pane (keeps the session open)
+tmux send-keys -t ppa_shadow:runner C-c
+
+# Kill a SINGLE session cleanly
+tmux kill-session -t ppa_shadow
+tmux kill-session -t algo_sess0 2>/dev/null || true
+
+# Restart PPA runner cleanly (kill + recreate)
+tmux kill-session -t ppa_shadow 2>/dev/null || true
+tmux new-session -d -s ppa_shadow -n runner \
+  'cd ~/trading-projects/option-trailing-algo && ./venv/bin/python engines/premium_price_action/runner.py --interval-sec 5'
+
+# Kill ALL tmux sessions at once (Emergency / End-of-Day cleanup)
+# WARNING: This also stops openalgo if it is running in tmux!
+tmux kill-server
+
+```
+
+---
+
+### 8.6 One-Liner Daily Cheat Check (End of Day)
+
+```bash
+# Confirm no leftover trading engines are still running
+tmux ls 2>/dev/null || echo "No tmux sessions running"
+ps aux | grep -E "runner.py|morning_launch" | grep -v grep || echo "All runners stopped"
+
+```
